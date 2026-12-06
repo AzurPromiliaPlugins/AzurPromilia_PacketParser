@@ -1,0 +1,58 @@
+syntax = "proto2";
+
+package Protocal.Scene;
+
+// Reconstructed from mainland contract export 591e8e68392fd0e4.
+import "mainland/Protocal.Cs.proto";
+
+message InitMapMember {
+  optional uint32 pid = 1;
+  optional .Protocal.Cs.TeamV2MemberData data = 2;
+}
+
+message InitMapParam {
+  optional uint32 captain_id = 1;
+  repeated uint32 player_ids = 2;
+  repeated uint32 npc_ids = 3;
+  optional uint32 site_id = 4;
+  optional uint32 site_lv = 5;
+  optional uint32 dungeon_id = 6;
+  repeated .Protocal.Scene.InitMapMember member_list = 7;
+  optional uint32 dungeon_scene_id = 8;
+  optional uint32 area_id = 9;
+  optional uint32 area_line = 10;
+  optional uint32 stage_id = 11;
+  optional int64 team_id = 13;
+  optional .Protocal.Cs.KIBO_DUEL_ARENA_PVP_ENTER_TYPE enter_type = 14;
+  optional uint32 robot_id = 15;
+  optional bool isMultiPlay = 16;
+}
+
+message PlayerSwitchSvrReq {
+  optional string oldGs = 1;
+  optional string gsId = 2;
+  optional .Protocal.Cs.SwitchSvrInfo switch_info = 3;
+}
+
+message SSCreatePubMapReq {
+  optional uint32 line_id = 1;
+  optional uint32 map_id = 2;
+  optional string from_gate = 3;
+  optional uint32 dungeon_id = 4;
+  optional uint32 owner_player_id = 5;
+  optional .Protocal.Scene.InitMapParam map_param = 6;
+}
+
+message SSGetSwitchGsReq {
+  optional uint32 line_id = 1;
+  optional uint32 map_id = 2;
+  optional string from_gs = 3;
+  optional uint32 type = 4;
+  optional uint32 dungeon_id = 5;
+  optional uint32 owner_player_id = 6;
+  optional .Protocal.Scene.InitMapParam map_param = 7;
+  optional bool create = 8;
+  optional uint32 area_id = 9;
+  optional uint32 area_line = 10;
+  optional bool area_line_explicit = 11;
+}

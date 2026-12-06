@@ -1,0 +1,61 @@
+en	zh-CN	zh-TW	ja	ko	th	id	vi
+Ready. Start requests administrator access for live capture.	就绪。点击“开始”将请求管理员权限以进行实时采集。	就緒。按一下「開始」會要求系統管理員權限以進行即時擷取。	準備完了。「開始」を押すと、ライブキャプチャのために管理者権限を要求します。	준비되었습니다. 시작을 누르면 실시간 캡처에 필요한 관리자 권한을 요청합니다.	พร้อม เมื่อกดเริ่ม ระบบจะขอสิทธิ์ผู้ดูแลระบบเพื่อเริ่มการจับข้อมูลสด	Siap. Klik Mulai untuk meminta akses administrator bagi pengambilan data langsung.	Sẵn sàng. Nhấn Bắt đầu để yêu cầu quyền quản trị viên cho việc thu thập dữ liệu trực tiếp.
+Administrator access was cancelled. Live capture did not start.	已取消管理员权限请求。实时采集未启动。	已取消系統管理員權限要求。即時擷取尚未開始。	管理者権限の要求がキャンセルされました。ライブキャプチャは開始されていません。	관리자 권한 요청이 취소되어 실시간 캡처를 시작하지 않았습니다.	ยกเลิกคำขอสิทธิ์ผู้ดูแลระบบแล้ว การจับข้อมูลสดจึงยังไม่เริ่ม	Permintaan akses administrator dibatalkan. Pengambilan data langsung belum dimulai.	Đã hủy yêu cầu quyền quản trị viên. Quá trình thu thập trực tiếp chưa bắt đầu.
+Invalid live capture settings.	实时采集设置无效。	即時擷取設定無效。	ライブキャプチャの設定が無効です。	실시간 캡처 설정이 잘못되었습니다.	การตั้งค่าการจับข้อมูลสดไม่ถูกต้อง	Pengaturan pengambilan data langsung tidak valid.	Cài đặt thu thập trực tiếp không hợp lệ.
+Run the source launcher from a standard-user shell.	请在标准用户终端中运行源码启动器。	請在標準使用者終端機中執行原始碼啟動器。	標準ユーザーのシェルからソース版ランチャーを実行してください。	표준 사용자 셸에서 소스 실행기를 실행하세요.	เรียกใช้ตัวเปิดจากซอร์สในเชลล์ของผู้ใช้มาตรฐาน	Jalankan peluncur kode sumber dari shell pengguna standar.	Hãy chạy trình khởi chạy mã nguồn từ cửa sổ lệnh của người dùng tiêu chuẩn.
+Windows did not grant administrator access.	Windows 未授予管理员权限。	Windows 未授予系統管理員權限。	Windows が管理者権限を付与しませんでした。	Windows에서 관리자 권한을 부여하지 않았습니다.	Windows ไม่ได้ให้สิทธิ์ผู้ดูแลระบบ	Windows tidak memberikan akses administrator.	Windows không cấp quyền quản trị.
+Language	语言	語言	言語	언어	ภาษา	Bahasa	Ngôn ngữ
+Reopen the application to apply the language.	重新打开应用以应用语言设置。	重新開啟應用程式以套用語言設定。	アプリを開き直すと言語設定が反映されます。	언어 설정을 적용하려면 앱을 다시 여세요.	เปิดแอปใหม่เพื่อใช้ภาษาที่เลือก	Buka ulang aplikasi untuk menerapkan bahasa.	Mở lại ứng dụng để áp dụng ngôn ngữ.
+Could not save the language. {0}	无法保存语言设置。{0}	無法儲存語言設定。{0}	言語設定を保存できませんでした。{0}	언어 설정을 저장하지 못했습니다. {0}	บันทึกภาษาไม่ได้ {0}	Bahasa tidak dapat disimpan. {0}	Không thể lưu ngôn ngữ. {0}
+Azur Promilia Packet Parser	星原封包解析器	星原封包解析器	プロミリア パケット解析	아주르 패킷 분석기	ตัววิเคราะห์แพ็กเก็ต Azur	Penganalisis Paket Azur	Trình phân tích gói tin Azur
+Ready	就绪	就緒	準備完了	준비 완료	พร้อม	Siap	Sẵn sàng
+Could not restore the packet log folder. {0}	无法恢复封包日志文件夹。{0}	無法還原封包記錄資料夾。{0}	パケットログのフォルダーを復元できませんでした。{0}	패킷 로그 폴더를 복원하지 못했습니다. {0}	กู้คืนโฟลเดอร์บันทึกแพ็กเก็ตไม่ได้ {0}	Folder log paket tidak dapat dipulihkan. {0}	Không thể khôi phục thư mục nhật ký gói tin. {0}
+Could not restore the plugins. {0}	无法恢复插件设置。{0}	無法還原外掛設定。{0}	プラグイン設定を復元できませんでした。{0}	플러그인 설정을 복원하지 못했습니다. {0}	กู้คืนการตั้งค่าปลั๊กอินไม่ได้ {0}	Setelan plugin tidak dapat dipulihkan. {0}	Không thể khôi phục thiết lập tiện ích. {0}
+Could not save the plugins. {0}	无法保存插件设置。{0}	無法儲存外掛設定。{0}	プラグイン設定を保存できませんでした。{0}	플러그인 설정을 저장하지 못했습니다. {0}	บันทึกการตั้งค่าปลั๊กอินไม่ได้ {0}	Setelan plugin tidak dapat disimpan. {0}	Không thể lưu thiết lập tiện ích. {0}
+Game PID (blank = auto)	游戏 PID（留空则自动检测）	遊戲 PID（留空則自動偵測）	ゲームの PID（空欄で自動検出）	게임 PID (비워 두면 자동 감지)	PID เกม (เว้นว่างเพื่อตรวจหาอัตโนมัติ)	PID gim (kosongkan untuk deteksi otomatis)	PID trò chơi (để trống để tự dò)
+Optional AzurPromilia process ID	可选的 AzurPromilia 进程 ID	選填的 AzurPromilia 處理程序 ID	AzurPromilia のプロセス ID（任意）	AzurPromilia 프로세스 ID (선택 사항)	ID กระบวนการ AzurPromilia (ไม่บังคับ)	ID proses AzurPromilia (opsional)	ID tiến trình AzurPromilia (không bắt buộc)
+Start	开始	開始	開始	시작	เริ่ม	Mulai	Bắt đầu
+Open replay…	打开回放…	開啟重播…	リプレイを開く…	리플레이 열기…	เปิดไฟล์เล่นย้อนหลัง…	Buka rekaman…	Mở bản ghi phát lại…
+Stop	停止	停止	停止	중지	หยุด	Hentikan	Dừng
+Packet log folder	封包日志文件夹	封包記錄資料夾	パケットログのフォルダー	패킷 로그 폴더	โฟลเดอร์บันทึกแพ็กเก็ต	Folder log paket	Thư mục nhật ký gói tin
+Selected packet log folder	所选封包日志文件夹	選取的封包記錄資料夾	選択したパケットログのフォルダー	선택한 패킷 로그 폴더	โฟลเดอร์บันทึกแพ็กเก็ตที่เลือก	Folder log paket yang dipilih	Thư mục nhật ký gói tin đã chọn
+Choose folder…	选择文件夹…	選擇資料夾…	フォルダーを選択…	폴더 선택…	เลือกโฟลเดอร์…	Pilih folder…	Chọn thư mục…
+Clear	清除	清除	クリア	지우기	ล้าง	Kosongkan	Xóa
+Diagnostic capture (all packets)	诊断捕获（全部封包）	診斷擷取（所有封包）	診断キャプチャ（全パケット）	진단 캡처 (모든 패킷)	จับข้อมูลวินิจฉัย (ทุกแพ็กเก็ต)	Penangkapan diagnostik (semua paket)	Thu thập chẩn đoán (mọi gói tin)
+Plugins	插件	外掛	プラグイン	플러그인	ปลั๊กอิน	Plugin	Tiện ích
+Packet parser plugins to load	要加载的解析器插件	要載入的解析器外掛	読み込む解析プラグイン	불러올 분석기 플러그인	ปลั๊กอินตัววิเคราะห์ที่จะโหลด	Plugin penganalisis yang dimuat	Tiện ích phân tích cần nạp
+Selected plugin file path	所选插件文件路径	選取的外掛檔案路徑	選択したプラグインのパス	선택한 플러그인 파일 경로	พาธไฟล์ปลั๊กอินที่เลือก	Jalur berkas plugin yang dipilih	Đường dẫn tệp tiện ích đã chọn
+Add DLL…	添加 DLL…	新增 DLL…	DLL を追加…	DLL 추가…	เพิ่ม DLL…	Tambah DLL…	Thêm DLL…
+Unblock DLL…	解除 DLL 锁定…	解除 DLL 封鎖…	DLL のブロックを解除…	DLL 차단 해제…	เลิกบล็อก DLL…	Buka blokir DLL…	Bỏ chặn DLL…
+This DLL has no Internet download mark.	此 DLL 没有互联网下载标记。	此 DLL 沒有網際網路下載標記。	この DLL にインターネットからのダウンロードを示すマークはありません。	이 DLL에는 인터넷 다운로드 표시가 없습니다.	DLL นี้ไม่มีเครื่องหมายว่าดาวน์โหลดจากอินเทอร์เน็ต	DLL ini tidak memiliki penanda unduhan Internet.	DLL này không có dấu tải xuống từ Internet.
+Windows marked this DLL as an Internet download.	Windows 已将此 DLL 标记为从互联网下载。	Windows 已將此 DLL 標記為從網際網路下載。	Windows はこの DLL をインターネットからダウンロードされたファイルとしてマークしました。	Windows에서 이 DLL을 인터넷에서 다운로드한 파일로 표시했습니다.	Windows ทำเครื่องหมายว่า DLL นี้ดาวน์โหลดจากอินเทอร์เน็ต	Windows menandai DLL ini sebagai unduhan Internet.	Windows đã đánh dấu DLL này là tệp tải xuống từ Internet.
+Unblock this DLL only if you trust its source. Do you want to unblock it?	请仅在信任来源时解除 DLL 锁定。要解除锁定吗？	請僅在信任來源時解除 DLL 封鎖。要解除封鎖嗎？	入手元を信頼できる場合のみ、DLL のブロックを解除してください。解除しますか？	출처를 신뢰할 수 있는 경우에만 DLL 차단을 해제하세요. 차단을 해제하시겠습니까?	เลิกบล็อก DLL นี้เฉพาะเมื่อเชื่อถือแหล่งที่มา ต้องการเลิกบล็อกหรือไม่	Buka blokir DLL ini hanya jika sumbernya tepercaya. Buka blokir sekarang?	Chỉ bỏ chặn DLL này nếu bạn tin cậy nguồn tệp. Bạn có muốn bỏ chặn không?
+Unblocked {0}.	已解除 {0} 的锁定。	已解除 {0} 的封鎖。	{0} のブロックを解除しました。	{0}의 차단을 해제했습니다.	เลิกบล็อก {0} แล้ว	Blokir {0} telah dibuka.	Đã bỏ chặn {0}.
+Could not unblock the DLL. {0}	无法解除 DLL 锁定。{0}	無法解除 DLL 封鎖。{0}	DLL のブロックを解除できませんでした。{0}	DLL 차단을 해제하지 못했습니다. {0}	ไม่สามารถเลิกบล็อก DLL ได้ {0}	Gagal membuka blokir DLL. {0}	Không thể bỏ chặn DLL. {0}
+Remove	移除	移除	削除	제거	นำออก	Hapus	Gỡ bỏ
+Output preview	输出预览	輸出預覽	出力プレビュー	출력 미리 보기	ตัวอย่างผลลัพธ์	Pratinjau keluaran	Xem trước đầu ra
+Packets	封包	封包	パケット	패킷	แพ็กเก็ต	Paket	Gói tin
+Diagnostics	诊断	診斷	診断	진단	การวินิจฉัย	Diagnostik	Chẩn đoán
+[{0} lines skipped in the preview]	[预览中已跳过 {0} 行]	[預覽中已略過 {0} 行]	[プレビューで {0} 行を省略しました]	[미리 보기에서 {0}줄을 건너뛰었습니다]	[ข้าม {0} บรรทัดในตัวอย่าง]	[{0} baris dilewati dalam pratinjau]	[Đã bỏ qua {0} dòng trong phần xem trước]
+Plugin DLLs (*.dll)	插件 DLL (*.dll)	外掛 DLL (*.dll)	プラグイン DLL (*.dll)	플러그인 DLL (*.dll)	DLL ปลั๊กอิน (*.dll)	DLL plugin (*.dll)	DLL tiện ích (*.dll)
+Choose where to save packet logs	选择封包日志保存位置	選擇封包記錄的儲存位置	パケットログの保存先を選択	패킷 로그를 저장할 위치 선택	เลือกตำแหน่งบันทึกแพ็กเก็ต	Pilih lokasi penyimpanan log paket	Chọn nơi lưu nhật ký gói tin
+Could not save the packet log folder. {0}	无法保存封包日志文件夹设置。{0}	無法儲存封包記錄資料夾設定。{0}	パケットログの保存先を保存できませんでした。{0}	패킷 로그 폴더를 저장하지 못했습니다. {0}	บันทึกโฟลเดอร์สำหรับเก็บแพ็กเก็ตไม่ได้ {0}	Folder log paket tidak dapat disimpan. {0}	Không thể lưu thư mục nhật ký gói tin. {0}
+Capture files (*.capture)	捕获文件 (*.capture)	擷取檔案 (*.capture)	キャプチャファイル (*.capture)	캡처 파일 (*.capture)	ไฟล์บันทึกแพ็กเก็ต (*.capture)	Berkas tangkapan (*.capture)	Tệp thu thập (*.capture)
+All files (*.*)	所有文件 (*.*)	所有檔案 (*.*)	すべてのファイル (*.*)	모든 파일 (*.*)	ไฟล์ทั้งหมด (*.*)	Semua berkas (*.*)	Mọi tệp (*.*)
+Enter a positive AzurPromilia PID, or leave it blank to wait for the next game.	输入正数的 AzurPromilia PID，或留空以等待下一次启动游戏。	輸入正數的 AzurPromilia PID，或留空以等待下次啟動遊戲。	正の AzurPromilia PID を入力するか、空欄のまま次回のゲーム起動を待ってください。	양수인 AzurPromilia PID를 입력하거나 비워 두고 다음 게임 실행을 기다리세요.	ป้อน PID ของ AzurPromilia ที่เป็นจำนวนบวก หรือเว้นว่างเพื่อรอเปิดเกมครั้งถัดไป	Masukkan PID AzurPromilia positif atau kosongkan untuk menunggu gim dibuka.	Nhập PID AzurPromilia dương hoặc để trống để chờ lần mở trò chơi tiếp theo.
+Choose a packet log folder for the diagnostic capture.	请选择诊断捕获的封包日志文件夹。	請選擇診斷擷取的封包記錄資料夾。	診断キャプチャ用のパケットログのフォルダーを選択してください。	진단 캡처용 패킷 로그 폴더를 선택하세요.	เลือกโฟลเดอร์บันทึกแพ็กเก็ตสำหรับการวินิจฉัย	Pilih folder log paket untuk penangkapan diagnostik.	Chọn thư mục nhật ký gói tin để thu thập chẩn đoán.
+Reading replay…	正在读取回放…	正在讀取重播…	リプレイを読み込み中…	리플레이 읽는 중…	กำลังอ่านไฟล์เล่นย้อนหลัง…	Membaca rekaman…	Đang đọc bản ghi phát lại…
+Waiting for AzurPromilia.exe…	正在等待 AzurPromilia.exe…	正在等待 AzurPromilia.exe…	AzurPromilia.exe を待機中…	AzurPromilia.exe 대기 중…	กำลังรอ AzurPromilia.exe…	Menunggu AzurPromilia.exe…	Đang chờ AzurPromilia.exe…
+Attaching to AzurPromilia…	正在连接 AzurPromilia…	正在連接 AzurPromilia…	AzurPromilia に接続中…	AzurPromilia에 연결 중…	กำลังเชื่อมต่อ AzurPromilia…	Menghubungkan ke AzurPromilia…	Đang kết nối với AzurPromilia…
+Stopping…	正在停止…	正在停止…	停止中…	중지 중…	กำลังหยุด…	Menghentikan…	Đang dừng…
+Capturing…	正在捕获…	正在擷取…	キャプチャ中…	캡처 중…	กำลังจับแพ็กเก็ต…	Menangkap paket…	Đang thu thập…
+Stopped	已停止	已停止	停止しました	중지됨	หยุดแล้ว	Dihentikan	Đã dừng
+Input complete	输入已读取完毕	輸入已讀取完畢	入力の読み込み完了	입력 완료	อ่านข้อมูลเสร็จแล้ว	Pembacaan selesai	Đã đọc xong dữ liệu
+Stopped before the reader finished	读取完成前已停止	讀取完成前已停止	読み込み完了前に停止しました	읽기를 마치기 전에 중지됨	หยุดก่อนอ่านข้อมูลเสร็จ	Berhenti sebelum pembacaan selesai	Đã dừng trước khi đọc xong
+Parser exited with code {0}	解析器已退出，代码 {0}	解析器已結束，代碼 {0}	解析ツールは終了コード {0} で終了しました	분석기가 코드 {0}(으)로 종료됨	ตัววิเคราะห์ปิดด้วยรหัส {0}	Penganalisis keluar dengan kode {0}	Trình phân tích đã thoát với mã {0}
+Capture failed. Please restart the game to try again.	封包捕获失败。请重启游戏后重试。	封包擷取失敗。請重新啟動遊戲後再試一次。	パケットのキャプチャに失敗しました。ゲームを再起動してから、もう一度お試しください。	패킷 캡처에 실패했습니다. 게임을 다시 시작한 후 다시 시도해 주세요.	จับแพ็กเก็ตไม่สำเร็จ โปรดเปิดเกมใหม่แล้วลองอีกครั้ง	Penangkapan paket gagal. Silakan mulai ulang gim, lalu coba lagi.	Không thể thu thập gói tin. Vui lòng khởi động lại trò chơi rồi thử lại.
+Loading {0}	正在加载 {0}	正在載入 {0}	{0} を読み込み中	{0} 불러오는 중	กำลังโหลด {0}	Memuat {0}	Đang nạp {0}
+Unloading {0}	正在卸载 {0}	正在卸載 {0}	{0} を解除中	{0} 해제 중	กำลังยกเลิกการโหลด {0}	Melepas {0}	Đang bỏ nạp {0}
+Use --python <python.exe> --source <analyze_capture.py> with existing files.	请使用 --python <python.exe> --source <analyze_capture.py> 并指定现有文件。	請使用 --python <python.exe> --source <analyze_capture.py> 並指定現有檔案。	--python <python.exe> --source <analyze_capture.py> で既存のファイルを指定してください。	--python <python.exe> --source <analyze_capture.py>에 기존 파일을 지정하세요.	ใช้ --python <python.exe> --source <analyze_capture.py> กับไฟล์ที่มีอยู่	Gunakan --python <python.exe> --source <analyze_capture.py> dengan berkas yang ada.	Dùng --python <python.exe> --source <analyze_capture.py> với tệp có sẵn.
+Could not start the packet parser.	无法启动封包解析器。	無法啟動封包解析器。	パケット解析ツールを起動できませんでした。	패킷 분석기를 시작하지 못했습니다.	เปิดตัววิเคราะห์แพ็กเก็ตไม่ได้	Penganalisis paket tidak dapat dijalankan.	Không thể khởi động trình phân tích gói tin.
+Invalid input path.	输入路径无效。	輸入路徑無效。	入力パスが無効です。	입력 경로가 잘못되었습니다.	พาธข้อมูลเข้าไม่ถูกต้อง	Jalur masukan tidak valid.	Đường dẫn đầu vào không hợp lệ.

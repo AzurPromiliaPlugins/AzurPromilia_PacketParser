@@ -1,0 +1,137 @@
+syntax = "proto2";
+
+package Protocal.Scene;
+
+// Reconstructed from mainland contract export 591e8e68392fd0e4.
+
+message EvalLuaReq {
+  optional .Protocal.Scene.EvalLuaType evId = 1;
+  repeated int32 param1 = 2;
+}
+
+message EvalLuaRsp {
+  optional .Protocal.Scene.EvalLuaType evId = 1;
+  optional int32 param = 2;
+}
+
+enum EvalLuaType {
+  ELT_Scene_Init = 1;
+  ELT_Scene_Quit = 2;
+  ELT_Scene_Query = 3;
+  ELT_Scene_Assign = 4;
+  ELT_Scene_SyncOnline = 5;
+}
+
+message GetGSSvrInfoReq {
+  optional uint32 map_id = 1;
+  optional uint32 creator_id = 2;
+  optional int32 line_id = 4;
+  optional string now_gsId = 5;
+  optional uint32 roleId = 6;
+  optional .Protocal.Scene.PointInfo point_info = 7;
+}
+
+message GetGSSvrInfoRsp {
+  optional uint32 errCode = 1;
+  optional string gsId = 2;
+  optional uint32 zoneId = 3;
+  optional uint32 map_id = 4;
+  optional uint32 creator_id = 5;
+  optional string realSvrId = 8;
+  optional .Protocal.Scene.PointInfo point_info = 9;
+}
+
+message PlayerSetRounterReq {
+  optional string gateId = 1;
+  optional string gsId = 2;
+  optional uint32 statue = 3;
+}
+
+message PlayerSetRounterRsp {
+  optional int32 err = 1;
+}
+
+message PointInfo {
+  optional uint32 posx = 1;
+  optional uint32 posy = 2;
+  optional uint32 posz = 3;
+  optional uint32 angle = 4;
+}
+
+message SSCheckChatDecorReq {
+  optional string from_gate = 1;
+  optional uint32 pid = 2;
+  optional uint32 bubble_id = 3;
+  optional uint32 emoji_id = 4;
+}
+
+message SSCheckChatDecorRsp {
+  optional uint32 err = 1;
+}
+
+message SSCreateAreaLineReq {
+  optional uint32 area_id = 1;
+  optional uint32 area_line = 2;
+  optional string from_gate = 3;
+}
+
+message SSCreateAreaLineRsp {
+  optional uint32 err = 1;
+}
+
+message SSCreatePubMapRsp {
+  optional uint32 line_id = 1;
+  optional uint32 map_id = 2;
+  optional int32 err = 3;
+  optional string world_uid_str = 4;
+}
+
+message SSDestroyAreaLineReq {
+  optional uint32 area_id = 1;
+  optional uint32 area_line = 2;
+  optional string from_gate = 3;
+}
+
+message SSDestroyAreaLineRsp {
+  optional uint32 err = 1;
+}
+
+message SSEnterMapNtf {
+  optional uint32 player_id = 1;
+  optional uint32 line_id = 2;
+}
+
+message SSEnterMapPreReq {
+  optional uint32 playerId = 1;
+  optional uint32 map_id = 2;
+  optional uint32 line_id = 3;
+  optional string from_gate = 4;
+  optional bool re_line = 5;
+}
+
+message SSEnterMapPreRsp {
+  optional uint32 playerId = 1;
+  optional uint32 map_id = 2;
+  optional uint32 line_id = 3;
+  optional int32 err = 4;
+}
+
+message SSGetSwitchGsRsp {
+  optional string gs_id = 1;
+  optional uint32 line_id = 2;
+  optional uint32 map_id = 3;
+  optional uint32 err = 4;
+  optional uint32 area_line = 5;
+  optional uint32 area_id = 6;
+  optional string world_uid_str = 7;
+}
+
+message SSQuitMapNtf {
+  optional uint32 player_id = 1;
+  optional uint32 line_id = 2;
+}
+
+message SSSyncTeamChatNtf {
+  optional uint32 player_id = 1;
+  optional int64 team_id = 2;
+}

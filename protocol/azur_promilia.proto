@@ -1,0 +1,10 @@
+syntax = "proto2";
+
+import public "mainland/Protocal.Cs-2.proto";
+import public "mainland/Protocal.Cs.proto";
+import public "mainland/Protocal.Enum.proto";
+import public "mainland/Protocal.ErrCode.proto";
+import public "mainland/Protocal.ExOptions.proto";
+import public "mainland/Protocal.ProtoID.proto";
+import public "mainland/Protocal.Scene-1.proto";
+import public "mainland/Protocal.Scene.proto";

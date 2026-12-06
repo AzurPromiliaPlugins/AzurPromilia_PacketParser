@@ -1,0 +1,4 @@
+# Keep the bytes in a Git checkout identical to the release source inventory.
+* -text whitespace=trailing-space,space-before-tab,cr-at-eol
+*.ico binary
+*.pb binary

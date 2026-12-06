@@ -1,0 +1,13 @@
+**/__pycache__/
+**/dist/
+/AGENTS.md
+**/Diagnostics/
+**/LocalArtifacts/
+**/hook/build/
+**/*-Lua.proto
+*.jsonl
+*.capture
+AzurCapture.*.log
+AzurCapture.dll
+AzurCaptureInjector.exe
+*.py[cod]

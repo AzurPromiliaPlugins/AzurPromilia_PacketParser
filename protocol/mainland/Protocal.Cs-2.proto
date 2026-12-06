@@ -1,0 +1,16 @@
+syntax = "proto2";
+
+package Protocal.Cs;
+
+// Reconstructed from mainland contract export 591e8e68392fd0e4.
+import "mainland/Protocal.Cs.proto";
+import "mainland/Protocal.Scene-1.proto";
+
+message MultiCampaignBaseInfo {
+  repeated .Protocal.Scene.InitMapMember player_list = 1;
+  repeated .Protocal.Cs.MultiCampaignPlayerTeamOption team_option_list = 2;
+  repeated .Protocal.Cs.TeamMemberAttr player_attr_list = 3;
+  optional uint32 dungeon_id = 4;
+  optional uint32 dungeon_scene_id = 5;
+  repeated .Protocal.Cs.MultiCampaignPlayerStatus player_status_list = 6;
+}

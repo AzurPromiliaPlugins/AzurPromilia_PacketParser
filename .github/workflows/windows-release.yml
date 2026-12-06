@@ -1,0 +1,93 @@
+name: Windows release checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check the public Git inventory
+        shell: pwsh
+        run: |
+          $difference = Compare-Object -CaseSensitive @(Get-Content release/source-files.txt) @(git -c core.quotepath=false ls-files)
+          if ($difference) {
+              $difference | Format-Table
+              throw 'The tracked files differ from the reviewed release sources.'
+          }
+      - name: Build matching release archives
+        run: python -B release/package.py
+      - name: Run parser tests with the verified dependency
+        shell: pwsh
+        run: |
+          $wheel = Get-ChildItem LocalArtifacts/scratch/release-dependencies -Filter '*.whl'
+          python -m pip install --no-index --no-deps $wheel.FullName
+          if ($LASTEXITCODE -ne 0) { throw 'Protobuf installation failed.' }
+          python -B -m unittest discover -s tests
+      - name: Verify archive hashes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $versions = @(Get-ChildItem dist/releases -Directory)
+          if ($versions.Count -ne 1) { throw 'Expected one release directory in this checkout.' }
+          $release = $versions[0]
+          foreach ($entry in (Get-Content (Join-Path $release.FullName 'SHA256SUMS'))) {
+              $digest, $name = $entry -split '  ', 2
+              if ((Get-FileHash (Join-Path $release.FullName $name)).Hash -ne $digest) { throw "Hash mismatch for $name" }
+          }
+      - name: Test the downloaded release under a standard Windows account
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $release = Get-ChildItem dist/releases -Directory
+          $windowsZip = Get-ChildItem $release.FullName -Filter '*-win-x64.zip'
+          $sourceZip = Get-ChildItem $release.FullName -Filter '*-source.zip'
+          $python = (Get-Command python.exe).Source
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'Visual Studio x64 tools are required.' }
+          $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
+          # Hosted Windows runners have UAC disabled. Use a real standard account for the plugin tests.
+          $id = [Guid]::NewGuid().ToString('N')
+          $userName = 'azur' + $id.Substring(0, 12)
+          $password = ConvertTo-SecureString ([Guid]::NewGuid().ToString('N') + 'aA9!') -AsPlainText -Force
+          $publicRoot = (Get-Item -LiteralPath $env:PUBLIC).FullName
+          $work = Join-Path $publicRoot "azur-release-$id"
+          $account = New-LocalUser -Name $userName -Password $password
+          try {
+              $users = Get-LocalGroup -SID 'S-1-5-32-545'
+              if ($account.SID.Value -notin @((Get-LocalGroupMember -Group $users).SID.Value)) {
+                  Add-LocalGroupMember -Group $users -Member $account
+              }
+              New-Item -ItemType Directory -Path (Join-Path $work 'temp') -Force | Out-Null
+              & icacls.exe $work /grant ("*{0}:(OI)(CI)M" -f $account.SID.Value) | Out-Null
+              if ($LASTEXITCODE -ne 0) { throw 'Could not grant access to the test directory.' }
+              Expand-Archive -LiteralPath $sourceZip.FullName -DestinationPath (Join-Path $work 'source')
+              Copy-Item -LiteralPath $windowsZip.FullName -Destination (Join-Path $work 'release.zip')
+              @"
+          @echo off
+          set "TEMP=%~dp0temp"
+          set "TMP=%TEMP%"
+          call "$vcvars" >"%~dp0verify.log" 2>&1 || exit /b 1
+          "$python" -B "%~dp0source\release\verify_download.py" "%~dp0release.zip" --with-boundary >>"%~dp0verify.log" 2>&1
+          exit /b %errorlevel%
+          "@ | Set-Content -LiteralPath (Join-Path $work 'verify.cmd') -Encoding ascii
+              Start-Service seclogon
+              $credential = [pscredential]::new("$env:COMPUTERNAME\$userName", $password)
+              $proc = Start-Process $env:ComSpec '/d /c verify.cmd' -Credential $credential -LoadUserProfile `
+                  -WorkingDirectory $work -WindowStyle Hidden -PassThru -Wait
+              Get-Content -LiteralPath (Join-Path $work 'verify.log')
+              if ($proc.ExitCode -ne 0) { throw "Packaged tests exited with $($proc.ExitCode)." }
+          } finally {
+              Remove-LocalUser -SID $account.SID
+              if (Test-Path -LiteralPath $work) {
+                  $actual = Get-Item -LiteralPath $work
+                  if ($actual.Parent.FullName -eq $publicRoot -and $actual.Name -eq "azur-release-$id" -and
+                      -not ($actual.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                      Remove-Item -LiteralPath $actual.FullName -Force -Recurse
+                  }
+              }
+          }
