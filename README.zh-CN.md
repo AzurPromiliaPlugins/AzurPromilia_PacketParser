@@ -7,8 +7,8 @@
 | 发布仓库 | Windows 文件 |
 | --- | --- |
 | [插件平台](docs/packet-parser.md) | `AzurPromilia_PacketParser.exe` |
-| 伤害统计（`AzurPromilia_Damage_Plugin`） | `AzurPromilia_Damage_Plugin.dll` |
-| 雷达（`AzurPromilia_Radar_Plugin`） | `AzurPromilia_Radar_Plugin.dll` |
+| [伤害统计](https://github.com/AzurPromiliaPlugins/AzurPromilia_Damage_Plugin) | `AzurPromilia_Damage_Plugin.dll` |
+| [雷达](https://github.com/AzurPromiliaPlugins/AzurPromilia_Radar_Plugin) | `AzurPromilia_Radar_Plugin.dll` |
 
 ## 插件权限管理
 

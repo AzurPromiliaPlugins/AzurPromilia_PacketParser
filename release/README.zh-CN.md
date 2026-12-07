@@ -8,7 +8,9 @@
 
 用 `SHA256SUMS` 校验 Windows ZIP，然后完整解压。将两个 EXE、`_runtime`、`AzurCapture.dll` 和 `AzurCaptureInjector.exe` 放在一起。任意目录均可，包括用户目录。支持 Windows 10 或 11 x64，需要 .NET Framework 4.8 和 Visual C++ v14 x64 运行库。[Microsoft 运行库下载](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170)
 
-打开 `AzurPromilia_PacketParser.exe`。**打开回放…** 可以读取已保存的采集文件，无需提权。点击 **开始** 进行实时采集时，Windows 会请求管理员权限。确认授权后，提权后的解析器会在同一目录中按所选插件开始采集。取消授权会保留原窗口，仍可打开回放。雷达和伤害统计请分别从各自的发布仓库下载。
+打开 `AzurPromilia_PacketParser.exe`。**打开回放…** 可以读取已保存的采集文件，无需提权。点击 **开始** 进行实时采集时，Windows 会请求管理员权限。确认授权后，提权后的解析器会在同一目录中按所选插件开始采集。取消授权会保留原窗口，仍可打开回放。
+
+请从各插件的 GitHub 仓库下载。 [雷达](https://github.com/AzurPromiliaPlugins/AzurPromilia_Radar_Plugin) · [伤害统计](https://github.com/AzurPromiliaPlugins/AzurPromilia_Damage_Plugin)
 
 **先开始实时采集，再启动游戏。** 如果游戏已在运行，请先退出游戏。将 **游戏 PID** 留空，点击 **开始**，然后按需确认 Windows 提权提示。看到解析器显示 **正在等待 AzurPromilia.exe…** 后，再启动《蓝色星原：旅谣》。
 

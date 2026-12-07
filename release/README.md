@@ -8,7 +8,9 @@ Live capture requires administrator rights. Keep the capture program in a folder
 
 Verify the Windows ZIP against `SHA256SUMS`, then extract the entire archive. Keep both EXEs, `_runtime`, `AzurCapture.dll` and `AzurCaptureInjector.exe` together. Any folder works, including one under your user profile. Windows 10 or 11 x64, .NET Framework 4.8 and the x64 Visual C++ v14 runtime are supported. [Microsoft runtime downloads](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170)
 
-Open `AzurPromilia_PacketParser.exe`. **Open replay…** reads a saved capture without a UAC prompt. **Start** requests administrator access for live capture. Approve the Windows prompt to run the elevated parser from the same folder with your selected plugins. Cancelling keeps the window open for replay. Download Radar and Damage Counter from their own release repositories.
+Open `AzurPromilia_PacketParser.exe`. **Open replay…** reads a saved capture without a UAC prompt. **Start** requests administrator access for live capture. Approve the Windows prompt to run the elevated parser from the same folder with your selected plugins. Cancelling keeps the window open for replay.
+
+Download each plugin from its GitHub repository. [Radar](https://github.com/AzurPromiliaPlugins/AzurPromilia_Radar_Plugin) · [Damage Counter](https://github.com/AzurPromiliaPlugins/AzurPromilia_Damage_Plugin)
 
 **Start live capture before launching the game.** If the game is already running, close it first. Leave **Game PID** blank, click **Start**, and approve the Windows prompt if it appears. Launch Azur Promilia when the Parser shows **Waiting for AzurPromilia.exe…**.
 

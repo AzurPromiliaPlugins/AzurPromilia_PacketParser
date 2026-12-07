@@ -7,8 +7,8 @@ A Windows x64 plugin platform for the mainland Azur Promilia client. It provides
 | Release repository | Windows file |
 | --- | --- |
 | [Plugin Platform](docs/packet-parser.md) | `AzurPromilia_PacketParser.exe` |
-| `AzurPromilia_Damage_Plugin` | `AzurPromilia_Damage_Plugin.dll` |
-| `AzurPromilia_Radar_Plugin` | `AzurPromilia_Radar_Plugin.dll` |
+| [Damage Counter](https://github.com/AzurPromiliaPlugins/AzurPromilia_Damage_Plugin) | `AzurPromilia_Damage_Plugin.dll` |
+| [Radar](https://github.com/AzurPromiliaPlugins/AzurPromilia_Radar_Plugin) | `AzurPromilia_Radar_Plugin.dll` |
 
 ## Plugin privilege control
 
