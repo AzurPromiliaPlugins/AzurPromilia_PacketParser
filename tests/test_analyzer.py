@@ -398,6 +398,38 @@ class AnalyzerTests(unittest.TestCase):
         pipe = FakePipe(error=109, on_read=stop.set)
         self.assertEqual(list(HookStream(pipe).frames(stop)), [])
 
+    @patch("analyze_capture.is_administrator", return_value=True)
+    def test_desktop_rejects_failed_injector_even_when_it_reports_a_pid(self, admin):
+        cases = [
+            (0, b"pid=1234\nstatus=5\n", "Win32 status 5"),
+            (1, b"status=5\n", "Win32 status 5"),
+            (1, b"pid=1234\n", "exited with code 1 without a failure status"),
+            (1, b"status=invalid\n", "returned an invalid startup status"),
+        ]
+        for exit_code, response, detail in cases:
+            with self.subTest(exit_code=exit_code, response=response):
+                helper = Mock(returncode=exit_code, stdin=BytesIO(), stdout=BytesIO(response))
+                helper.poll.return_value = exit_code
+                command = ["analyze_capture", "--desktop-output"]
+                with (patch.object(sys, "argv", command), redirect_stdout(StringIO()) as packets,
+                      redirect_stderr(StringIO()) as diagnostics,
+                      patch("hook_source.find_provider", return_value=(Path("fixture.dll"), Path("fixture.exe"))),
+                      patch("hook_source.subprocess.Popen", return_value=helper),
+                      patch("hook_source.connect_capture") as connect):
+                    with self.assertRaises(SystemExit) as result:
+                        main()
+                self.assertEqual(result.exception.code, 3)
+                self.assertIn(detail, diagnostics.getvalue())
+                self.assertNotIn("Connected to the capture publisher", diagnostics.getvalue())
+                self.assertEqual(packets.getvalue(), "")
+                connect.assert_not_called()
+
+    def test_successful_injector_reports_the_game_pid(self):
+        helper = Mock(returncode=0, stdin=BytesIO(), stdout=BytesIO(b"pid=1234\n"))
+        helper.poll.return_value = 0
+        with patch("hook_source.subprocess.Popen", return_value=helper):
+            self.assertEqual(hook_source.launch_injector(Path("fixture.exe"), Path("fixture.dll"), 100), 1234)
+
     def test_live_subscriptions_match_the_publisher_protocol(self):
         pipe = FakePipe()
         stream = HookStream(pipe)

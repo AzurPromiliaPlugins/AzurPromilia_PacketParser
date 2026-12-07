@@ -304,7 +304,7 @@ def source_events(args, message_ids, stop, manager, *, packet_log=None, capture=
     try:
         with hook_source.open_hook(args.game_pid or 0, args.dll,
                                    args.watch_timeout * 1000, stop) as stream, manager.subscribe(stream) as accepts:
-            print("Capture attached to AzurPromilia; waiting for packets.", file=sys.stderr, flush=True)
+            print("Connected to the capture publisher; waiting for packets.", file=sys.stderr, flush=True)
             source = stream if capture is None else record_capture(stream.frames(stop), capture)
             yield from packet_events(source, parser, message_ids, stop, packet_log=packet_log, accepts_route=accepts)
     except (OSError, ValueError) as error:

@@ -265,12 +265,21 @@ def launch_injector(injector, dll, timeout_ms, stop=None):
         if separator:
             fields[key.strip()] = value.strip()
     try:
-        pid = int(fields["pid"])
-    except (KeyError, ValueError):
-        status = int(fields.get("status", "1"))
-        raise _publisher_error(status, timeout_ms) from None
+        status = int(fields.get("status", "0"))
+    except ValueError:
+        status = -1
+    if not 0 <= status <= 0xFFFFFFFF:
+        raise OSError(f"{INJECTOR_NAME} returned an invalid startup status.")
+    if status:
+        raise _publisher_error(status, timeout_ms)
+    if process.returncode != 0:
+        raise OSError(f"{INJECTOR_NAME} exited with code {process.returncode} without a failure status.")
+    try:
+        pid = int(fields.get("pid", "0"))
+    except ValueError:
+        pid = 0
     if not 0 < pid <= 0xFFFFFFFF:
-        raise _publisher_error(ERROR_PROC_NOT_FOUND)
+        raise OSError(f"{INJECTOR_NAME} did not report a valid game PID.")
     return pid
 
 

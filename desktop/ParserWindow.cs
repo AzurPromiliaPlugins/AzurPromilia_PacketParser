@@ -45,7 +45,14 @@ internal sealed class ParserWindow : Form
     private ParserRun run;
     private bool stopping;
     private bool closeRequested;
-    private bool waitingForCapture;
+    private CaptureStartup captureStartup;
+
+    private enum CaptureStartup
+    {
+        None,
+        AwaitingConnection,
+        AwaitingPacket,
+    }
 
     public ParserWindow(string parserPath)
         : this(parserPath, null, Path.GetDirectoryName(parserPath))
@@ -465,7 +472,7 @@ internal sealed class ParserWindow : Form
             packetLogFile.ToolTipText = "";
             status.Text = replayPath != null ? LocalText.Text("Reading replay…")
                 : pid == 0 ? LocalText.Text("Waiting for AzurPromilia.exe…") : LocalText.Text("Attaching to AzurPromilia…");
-            waitingForCapture = replayPath == null;
+            captureStartup = replayPath == null ? CaptureStartup.AwaitingConnection : CaptureStartup.None;
         }
         catch (Exception error)
         {
@@ -482,7 +489,7 @@ internal sealed class ParserWindow : Form
         if (run == null || stopping)
             return;
         stopping = true;
-        waitingForCapture = false;
+        captureStartup = CaptureStartup.None;
         status.Text = LocalText.Text("Stopping…");
         run.RequestStop();
         UpdateControls();
@@ -503,10 +510,15 @@ internal sealed class ParserWindow : Form
             packetLogFile.ToolTipText = logPath;
             packetLogFile.Visible = true;
         }
-        if (waitingForCapture && run.CaptureAttached)
+        if (captureStartup != CaptureStartup.None && packetText.Length > 0)
         {
             status.Text = LocalText.Text("Capturing…");
-            waitingForCapture = false;
+            captureStartup = CaptureStartup.None;
+        }
+        else if (captureStartup == CaptureStartup.AwaitingConnection && run.PublisherConnected)
+        {
+            status.Text = LocalText.Text("Connected. Waiting for packets…");
+            captureStartup = CaptureStartup.AwaitingPacket;
         }
         if (packetText.Length > 0)
             AppendPreview(packetPreview, packetText);
@@ -531,7 +543,7 @@ internal sealed class ParserWindow : Form
             status.Text = LocalText.Format("Parser exited with code {0}", code);
         if (code != 0 && !(code == 2 && stopping))
             output.SelectedTab = diagnosticTab;
-        waitingForCapture = false;
+        captureStartup = CaptureStartup.None;
         stopping = false;
         UpdateControls();
         if (closeRequested)

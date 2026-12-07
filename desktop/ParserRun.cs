@@ -10,7 +10,7 @@ internal sealed class ParserRun : IDisposable
     private const int PendingLineLimit = 160;
     private const int LineLengthLimit = 8192;
     private const string PacketLogPrefix = "Packet log: ";
-    private const string CaptureAttachedMessage = "Capture attached to AzurPromilia; waiting for packets.";
+    private const string PublisherConnectedMessage = "Connected to the capture publisher; waiting for packets.";
     public const int CaptureFailedExitCode = 3;
     private readonly Process process;
     private readonly bool expectPacketLogPath;
@@ -20,7 +20,7 @@ internal sealed class ParserRun : IDisposable
     private readonly object inputLock = new object();
     private bool outputEnded;
     private bool errorEnded;
-    private bool captureAttached;
+    private bool publisherConnected;
     private bool stopRequested;
     private string packetLogPath;
 
@@ -90,9 +90,9 @@ internal sealed class ParserRun : IDisposable
         get { lock (outputLock) return packetLogPath; }
     }
 
-    public bool CaptureAttached
+    public bool PublisherConnected
     {
-        get { lock (outputLock) return captureAttached; }
+        get { lock (outputLock) return publisherConnected; }
     }
 
     public void RequestStop()
@@ -177,8 +177,8 @@ internal sealed class ParserRun : IDisposable
                 packetLogPath = value.Substring(PacketLogPrefix.Length);
                 return;
             }
-            if (error && value == CaptureAttachedMessage)
-                captureAttached = true;
+            if (error && value == PublisherConnectedMessage)
+                publisherConnected = true;
             (error ? diagnostics : packets).Record(value);
         }
     }
