@@ -71,16 +71,23 @@ jobs:
           @echo off
           set "TEMP=%~dp0temp"
           set "TMP=%TEMP%"
-          call "$vcvars" >"%~dp0verify.log" 2>&1 || exit /b 1
-          "$python" -B "%~dp0source\release\verify_download.py" "%~dp0release.zip" --with-boundary >>"%~dp0verify.log" 2>&1
+          call "$vcvars" >"%~dp0vcvars.log" 2>&1 || exit /b 1
+          "$python" -B "%~dp0source\release\verify_download.py" "%~dp0release.zip" --with-boundary >"%~dp0verify.log" 2>&1
           exit /b %errorlevel%
           "@ | Set-Content -LiteralPath (Join-Path $work 'verify.cmd') -Encoding ascii
               Start-Service seclogon
               $credential = [pscredential]::new("$env:COMPUTERNAME\$userName", $password)
               $proc = Start-Process $env:ComSpec '/d /c verify.cmd' -Credential $credential -LoadUserProfile `
                   -WorkingDirectory $work -WindowStyle Hidden -PassThru -Wait
-              Get-Content -LiteralPath (Join-Path $work 'verify.log')
+              $setupLog = Join-Path $work 'vcvars.log'
+              $verifyLog = Join-Path $work 'verify.log'
+              if (Test-Path -LiteralPath $setupLog -PathType Leaf) { Get-Content -LiteralPath $setupLog }
+              if (Test-Path -LiteralPath $verifyLog -PathType Leaf) { Get-Content -LiteralPath $verifyLog }
               if ($proc.ExitCode -ne 0) { throw "Packaged tests exited with $($proc.ExitCode)." }
+              $verifyOutput = Get-Item -LiteralPath $verifyLog -ErrorAction SilentlyContinue
+              if (-not $verifyOutput -or $verifyOutput.Length -eq 0) {
+                  throw 'The standard-user release verifier produced no output.'
+              }
           } finally {
               Remove-LocalUser -SID $account.SID
               if (Test-Path -LiteralPath $work) {

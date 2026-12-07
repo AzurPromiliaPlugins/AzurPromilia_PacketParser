@@ -305,7 +305,7 @@ class AnalyzerTests(unittest.TestCase):
             self.assertEqual(result.exception.code, 1)
             start.assert_called_once_with([str(launcher), "--request-capture-console", "--game-pid", "42",
                                           "--watch-timeout", "600", "--packet-log-dir", str(Path.cwd().resolve()),
-                                          "--message-id", "503", "--plugin", str(plugin), "--plugin-windows"])
+                                          "--message-id", "503", "--plugin", str(plugin.resolve()), "--plugin-windows"])
             publisher.assert_not_called()
 
     @patch("analyze_capture.is_administrator", return_value=True)
@@ -490,7 +490,7 @@ class AnalyzerTests(unittest.TestCase):
             dll.touch()
             helper.touch()
             with patch.object(hook_source, "__file__", str(root / "analyze_capture.py")):
-                self.assertEqual(hook_source.find_provider(), (dll, helper))
+                self.assertEqual(hook_source.find_provider(), (dll.resolve(), helper.resolve()))
             self.assertEqual(hook_source.find_provider(dll), (dll, helper))
             with self.assertRaises(FileNotFoundError):
                 hook_source.find_provider(root / "plugins" / dll.name)
