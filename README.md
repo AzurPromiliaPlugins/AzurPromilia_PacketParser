@@ -36,6 +36,8 @@ If you copied a plugin into `plugins` or already added it, select its entry and 
 
 Select your plugins. **Open replay…** reads a saved `.capture` file without a UAC prompt. **Start** requests administrator access for live capture. Approving the Windows prompt opens the elevated Parser in the same folder with your selections and starts the publisher. Cancelling leaves the original window open and capture stopped. An already elevated Parser starts capture immediately. **Stop** ends the run.
 
+**Start live capture before launching the game.** If the game is already running, close it first. Leave **Game PID** blank, click **Start**, and approve the Windows prompt if it appears. Launch Azur Promilia when the Parser shows **Waiting for AzurPromilia.exe…**.
+
 Run these replay commands from a standard-user PowerShell window in the install directory. An interactive live command requests UAC and continues in a separate administrator console. For redirected input or output, launch the Parser from an administrator terminal so your script keeps its streams.
 
 ```powershell

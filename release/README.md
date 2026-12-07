@@ -10,6 +10,8 @@ Verify the Windows ZIP against `SHA256SUMS`, then extract the entire archive. Ke
 
 Open `AzurPromilia_PacketParser.exe`. **Open replay…** reads a saved capture without a UAC prompt. **Start** requests administrator access for live capture. Approve the Windows prompt to run the elevated parser from the same folder with your selected plugins. Cancelling keeps the window open for replay. Download Radar and Damage Counter from their own release repositories.
 
+**Start live capture before launching the game.** If the game is already running, close it first. Leave **Game PID** blank, click **Start**, and approve the Windows prompt if it appears. Launch Azur Promilia when the Parser shows **Waiting for AzurPromilia.exe…**.
+
 For live capture, **Start** launches the provider bundled in this archive. The provider injects a DLL to read message bodies inside the game client, where they are available in plaintext. Traffic captured from the network contains encrypted payloads. The DLL sends copies to the parser over a local named pipe.
 
 > [!WARNING]
