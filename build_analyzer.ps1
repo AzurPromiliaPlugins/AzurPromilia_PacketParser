@@ -66,12 +66,13 @@ try {
         Write-Verbose 'The standard-user release check exercises the runtime outside the privileged build process.'
     }
 
-    $owned = @('_runtime', 'AzurPromilia_PacketParser.exe', 'AzurPacketPluginHost.exe', 'LICENSE', 'THIRD_PARTY.md',
-        'README.md', 'README.zh-CN.md')
+    $guides = @('README.md', 'README.en-US.md')
+    $owned = @('_runtime', 'AzurPromilia_PacketParser.exe', 'AzurPacketPluginHost.exe', 'LICENSE', 'THIRD_PARTY.md') + $guides
+    $retiredGuide = 'README.zh-CN.md'
     foreach ($name in @('LICENSE','THIRD_PARTY.md')) {
         Copy-Item -LiteralPath (Join-Path $repo $name) -Destination $stage
     }
-    foreach ($name in @('README.md', 'README.zh-CN.md')) {
+    foreach ($name in $guides) {
         Copy-Item -LiteralPath (Join-Path $repo "release\$name") -Destination $stage
     }
     try { $locked = $mutex.WaitOne(30000) } catch [Threading.AbandonedMutexException] { $locked = $true }
@@ -79,12 +80,13 @@ try {
     $backedUp = @()
     $installed = @()
     try {
-        foreach ($name in $owned) {
+        foreach ($name in ($owned + $retiredGuide)) {
             $target = Join-Path $dist $name
             if (Test-Path -LiteralPath $target) {
                 Move-Item -LiteralPath $target -Destination (Join-Path $rollback $name)
                 $backedUp += $name
             }
+            if ($name -eq $retiredGuide) { continue }
             Move-Item -LiteralPath (Join-Path $stage $name) -Destination $target
             $installed += $name
         }

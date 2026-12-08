@@ -85,7 +85,7 @@ def build(output):
         subprocess.run(["powershell.exe", "-NoProfile", "-File", str(source / "hook" / "build.ps1"),
                         "-PublisherOnly", "-DistributionDirectory", str(windows)],
                        cwd=source, env=environment, check=True)
-        fixed = {"README.md", "README.zh-CN.md", "LICENSE", "THIRD_PARTY.md",
+        fixed = {"README.md", "README.en-US.md", "LICENSE", "THIRD_PARTY.md",
                  PARSER + ".exe", "AzurPacketPluginHost.exe",
                  "AzurCapture.dll", "AzurCaptureInjector.exe"}
         actual = {p.relative_to(windows).as_posix() for p in windows.rglob("*") if p.is_file()}

@@ -4,8 +4,8 @@
 LICENSE
 Localization/LanguageMenu.cs
 Localization/LocalText.cs
+README.en-US.md
 README.md
-README.zh-CN.md
 THIRD_PARTY.md
 analyze_capture.py
 assets/AzurPromilia_PacketParser.ico
@@ -75,8 +75,8 @@ protocol/mainland/Protocal.ProtoID.proto
 protocol/mainland/Protocal.Scene-1.proto
 protocol/mainland/Protocal.Scene.proto
 protocol/message-id-map.csv
+release/README.en-US.md
 release/README.md
-release/README.zh-CN.md
 release/Version.cs
 release/package.py
 release/source-files.txt
