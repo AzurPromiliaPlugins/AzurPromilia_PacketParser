@@ -408,7 +408,7 @@ class AnalyzerTests(unittest.TestCase):
         ]
         for exit_code, response, detail in cases:
             with self.subTest(exit_code=exit_code, response=response):
-                helper = Mock(returncode=exit_code, stdin=BytesIO(), stdout=BytesIO(response))
+                helper = Mock(pid=4321, returncode=exit_code, stdin=BytesIO(), stdout=BytesIO(response))
                 helper.poll.return_value = exit_code
                 command = ["analyze_capture", "--desktop-output"]
                 with (patch.object(sys, "argv", command), redirect_stdout(StringIO()) as packets,
@@ -425,10 +425,81 @@ class AnalyzerTests(unittest.TestCase):
                 connect.assert_not_called()
 
     def test_successful_injector_reports_the_game_pid(self):
-        helper = Mock(returncode=0, stdin=BytesIO(), stdout=BytesIO(b"pid=1234\n"))
+        helper = Mock(pid=4321, returncode=0, stdin=BytesIO(), stdout=BytesIO(b"pid=1234\n"))
         helper.poll.return_value = 0
         with patch("hook_source.subprocess.Popen", return_value=helper):
             self.assertEqual(hook_source.launch_injector(Path("fixture.exe"), Path("fixture.dll"), 100), 1234)
+
+    def test_injector_attempt_error_is_shown_before_the_final_result(self):
+        helper = Mock(pid=4321, returncode=0, stdin=BytesIO(), stdout=BytesIO(b"pid=1234\n"))
+        with TemporaryDirectory() as directory, redirect_stderr(StringIO()) as diagnostics:
+            root = Path(directory)
+            log = root / "AzurCapture.injector.4321.log"
+
+            def poll():
+                if helper.poll.call_count == 1:
+                    timestamp = datetime.now().isoformat(sep=" ", timespec="milliseconds")
+                    log.write_text("2000-01-01 00:00:00.000  Old failure status=21\n"
+                                   f"{timestamp}  Attempt failed status=5\n"
+                                   f"{timestamp}  Same attempt detail status=5\n", encoding="utf-8")
+                    return None
+                self.assertIn("attempt reported Win32 status 5", diagnostics.getvalue())
+                return 0
+
+            helper.poll.side_effect = poll
+            with (patch("hook_source.subprocess.Popen", return_value=helper),
+                  patch("hook_source.time.sleep")):
+                self.assertEqual(hook_source.launch_injector(root / "fixture.exe", root / "fixture.dll", 100), 1234)
+            self.assertEqual(diagnostics.getvalue().count("Win32 status 5"), 1)
+            self.assertNotIn("Win32 status 21", diagnostics.getvalue())
+            self.assertIn(str(log), diagnostics.getvalue())
+
+    @patch("analyze_capture.is_administrator", return_value=True)
+    def test_desktop_reports_incomplete_publisher_startup_despite_successful_helper(self, admin):
+        heartbeat = FRAME_HEADER.pack(FRAME_HEADER.size, 1, HEARTBEAT, 0, 0, 0, 0, 0)
+        pipe = FakePipe(heartbeat)
+        helper = Mock(pid=4321, returncode=0, stdin=BytesIO(), stdout=BytesIO(b"pid=1234\n"))
+        helper.poll.return_value = 0
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            publisher_log = root / "AzurCapture.publisher.1234.log"
+            packet_log = root / "packets.jsonl"
+
+            def connect(*args):
+                # A reused PID can leave an older successful startup in the same file.
+                timestamp = datetime.now().isoformat(sep=" ", timespec="milliseconds")
+                publisher_log.write_text("2000-01-01 00:00:00.000  Decode hooks installed: previous run\n"
+                                         f"{timestamp}  Capture pipe ready as fixture\n", encoding="utf-8")
+                return pipe
+
+            command = ["analyze_capture", "--desktop-output", "--packet-log", str(packet_log)]
+            with (patch.object(sys, "argv", command), redirect_stdout(StringIO()) as packets,
+                  redirect_stderr(StringIO()) as diagnostics,
+                  patch("hook_source.find_provider", return_value=(root / "fixture.dll", root / "fixture.exe")),
+                  patch("hook_source.subprocess.Popen", return_value=helper),
+                  patch("hook_source.connect_capture", side_effect=connect),
+                  patch("hook_source.time.monotonic", side_effect=[0, hook_source.PUBLISHER_STARTUP_TIMEOUT])):
+                with self.assertRaises(SystemExit) as result:
+                    main()
+            self.assertEqual(result.exception.code, 3)
+            self.assertEqual(packets.getvalue(), "")
+            self.assertIn("Connected to the capture publisher", diagnostics.getvalue())
+            self.assertIn("did not report startup complete", diagnostics.getvalue())
+            event = json.loads(packet_log.read_text(encoding="utf-8"))
+            self.assertEqual(event["kind"], "capture_error")
+            self.assertIn(str(publisher_log), event["error"])
+        self.assertTrue(pipe.closed)
+
+    def test_idle_initialized_publisher_keeps_waiting_for_packets(self):
+        heartbeat = FRAME_HEADER.pack(FRAME_HEADER.size, 1, HEARTBEAT, 0, 0, 0, 0, 0)
+        with TemporaryDirectory() as directory:
+            publisher_log = Path(directory) / "publisher.log"
+            publisher_log.write_text("2026-01-01 00:00:00.000  Capture pipe ready as fixture\n"
+                                     "2026-01-01 00:00:01.000  Decode hooks installed: fixture\n", encoding="utf-8")
+            stream = HookStream(FakePipe(heartbeat * 2), startup_log=publisher_log,
+                                startup_since="2026-01-01 00:00:00.000")
+            with patch("hook_source.time.monotonic", side_effect=[0, hook_source.PUBLISHER_STARTUP_TIMEOUT]):
+                self.assertEqual([frame.kind for frame in islice(stream.frames(), 2)], [HEARTBEAT, HEARTBEAT])
 
     def test_live_subscriptions_match_the_publisher_protocol(self):
         pipe = FakePipe()

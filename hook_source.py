@@ -15,6 +15,7 @@ import time
 from contextlib import contextmanager
 from ctypes import wintypes
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 from packet_routes import validate_routes
@@ -45,6 +46,7 @@ PIPE_PREFIX = "\\\\.\\pipe\\azur-capture-v2-"
 INJECTOR_NAME = "AzurCaptureInjector.exe"
 INJECTOR_PIPE_WAIT_MS = 10000
 ATTACH_PIPE_WAIT_MS = 1000
+PUBLISHER_STARTUP_TIMEOUT = 60
 
 GENERIC_READ = 0x80000000
 GENERIC_WRITE = 0x40000000
@@ -202,7 +204,7 @@ def find_provider(explicit=None):
 
 
 def _publisher_error(status, timeout_ms=None):
-    detail = ctypes.FormatError(status).strip()
+    detail = ctypes.FormatError(ctypes.c_int32(status).value).strip()
     if status == ERROR_TIMEOUT and timeout_ms is not None:
         return OSError(status, f"No new AzurPromilia.exe appeared within {timeout_ms / 1000:g} seconds.")
     if status == ERROR_CANCELLED:
@@ -225,18 +227,49 @@ def _publisher_error(status, timeout_ms=None):
                            f"(Win32 status {status}). {detail}{hint}")
 
 
+def _relay_injector_diagnostics(log_path, offset, started, reported):
+    try:
+        with log_path.open("rb") as log:
+            log.seek(offset)
+            while line := log.readline():
+                if not line.endswith(b"\n"):
+                    break
+                offset = log.tell()
+                timestamp, separator, message = line.partition(b"  ")
+                if not separator or timestamp < started:
+                    continue
+                _, separator, status_text = message.rstrip().rpartition(b" status=")
+                if not separator or len(status_text) > 10 or not status_text.isdigit():
+                    continue
+                status = int(status_text)
+                if not 0 < status <= 0xFFFFFFFF or status in reported:
+                    continue
+                reported.add(status)
+                detail = ctypes.FormatError(ctypes.c_int32(status).value).strip()
+                print(f"Capture helper attempt reported Win32 status {status}. {detail} "
+                      f"Injector log: {log_path}", file=sys.stderr, flush=True)
+    except OSError:
+        pass
+    return offset
+
+
 def launch_injector(injector, dll, timeout_ms, stop=None):
     """Run the native helper that injects the producer and returns the game PID."""
     executable = Path(injector).resolve()
     command = [str(executable), "--dll", str(Path(dll).resolve()),
                "--timeout-ms", str(int(timeout_ms))]
+    started = datetime.now().isoformat(sep=" ", timespec="milliseconds").encode("ascii")
     process = subprocess.Popen(
         command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
         cwd=str(executable.parent), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
+    log_path = executable.with_name(f"AzurCapture.injector.{process.pid}.log")
+    offset = 0
+    reported = set()
     cancelled = False
     try:
         while process.poll() is None:
+            offset = _relay_injector_diagnostics(log_path, offset, started, reported)
             if stop is not None and stop.is_set():
                 cancelled = True
                 try:
@@ -250,6 +283,7 @@ def launch_injector(injector, dll, timeout_ms, stop=None):
                     process.wait()
                 break
             time.sleep(0.1)
+        _relay_injector_diagnostics(log_path, offset, started, reported)
         output = process.stdout.read(4096).decode("utf-8", "replace")
     finally:
         for stream in (process.stdin, process.stdout):
@@ -326,8 +360,10 @@ def connect_capture(pid, wait_ms):
 class HookStream:
     """Reads decoded frames from the publisher's byte-mode pipe."""
 
-    def __init__(self, pipe):
+    def __init__(self, pipe, *, startup_log=None, startup_since=""):
         self.pipe = pipe
+        self._startup_log = startup_log
+        self._startup_since = startup_since
 
     def set_subscriptions(self, routes):
         self._apply_subscriptions(sorted(validate_routes(routes)))
@@ -351,8 +387,28 @@ class HookStream:
                 raise OSError(f"Capture publisher disconnected unexpectedly (Win32 status {status}).") from error
             raise OSError(f"Reading the capture publisher failed with Win32 status {status}.") from error
 
+    def _check_startup(self):
+        saw_pipe_ready = False
+        try:
+            with self._startup_log.open(encoding="utf-8", errors="replace") as log:
+                for line in log:
+                    timestamp, separator, message = line.partition("  ")
+                    if not separator or timestamp < self._startup_since:
+                        continue
+                    if message.startswith("Decode hooks installed:"):
+                        return
+                    if message.startswith("Capture pipe ready as "):
+                        saw_pipe_ready = True
+        except OSError:
+            # Other providers may have no readable startup log.
+            return
+        if saw_pipe_ready:
+            raise OSError(f"The capture publisher did not report startup complete within "
+                          f"{PUBLISHER_STARTUP_TIMEOUT} seconds. Publisher log: {self._startup_log}")
+
     def frames(self, stop=None):
         previous = 0
+        startup_deadline = None if self._startup_log is None else time.monotonic() + PUBLISHER_STARTUP_TIMEOUT
         while True:
             if stop is not None and stop.is_set():
                 return
@@ -372,6 +428,7 @@ class HookStream:
                 body = self._read(body_size) if body_size else b""
                 if direction not in (1, 2) or not message_id or sequence <= previous:
                     raise ValueError("The capture publisher returned an invalid record.")
+                startup_deadline = None
                 dropped = sequence - previous - 1
                 previous = sequence
                 yield Frame(RECORD, sequence, dropped, direction, message_id, timestamp, body)
@@ -379,6 +436,13 @@ class HookStream:
             if kind == HEARTBEAT:
                 if body_size or direction or message_id or timestamp or sequence < previous:
                     raise ValueError("The capture publisher returned an invalid heartbeat.")
+                if sequence:
+                    startup_deadline = None
+                elif startup_deadline is not None and time.monotonic() >= startup_deadline:
+                    # The transport sends heartbeats even while publisher startup is pending.
+                    startup_deadline = None
+                    if stop is None or not stop.is_set():
+                        self._check_startup()
                 dropped = sequence - previous
                 previous = sequence
                 yield Frame(HEARTBEAT, sequence, dropped, 0, 0, 0, b"")
@@ -397,15 +461,19 @@ class HookStream:
 
 @contextmanager
 def open_hook(game_pid=0, dll_path=None, watch_timeout_ms=600000, stop=None):
+    startup_log = None
+    startup_since = ""
     if game_pid:
         pid = int(game_pid)
         wait_ms = ATTACH_PIPE_WAIT_MS
     else:
         dll, injector = find_provider(dll_path)
+        startup_since = datetime.now().isoformat(sep=" ", timespec="milliseconds")
         pid = launch_injector(injector, dll, watch_timeout_ms, stop)
+        startup_log = dll.resolve().with_name(f"AzurCapture.publisher.{pid}.log")
         wait_ms = INJECTOR_PIPE_WAIT_MS
     pipe = connect_capture(pid, wait_ms)
     try:
-        yield HookStream(pipe)
+        yield HookStream(pipe, startup_log=startup_log, startup_since=startup_since)
     finally:
         pipe.close()
