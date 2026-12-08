@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using CheckBoxState = System.Windows.Forms.VisualStyles.CheckBoxState;
 
 internal sealed class ParserWindow : Form
 {
@@ -16,13 +17,15 @@ internal sealed class ParserWindow : Form
     private readonly Button choosePacketLogFolder = new Button();
     private readonly Button clearPacketLogFolder = new Button();
     private readonly CheckBox diagnosticCapture = new CheckBox();
+    private bool diagnosticChangePending;
+    private bool updatingDiagnosticCheckbox;
     private readonly Button start = new Button();
     private readonly Button openReplay = new Button();
     private readonly Button stop = new Button();
     private readonly Button addPlugin = new Button();
     private readonly Button unblockPlugin = new Button();
     private readonly Button removePlugin = new Button();
-    private readonly CheckedListBox plugins = new CheckedListBox();
+    private readonly CheckedListBox plugins = new PluginCheckList();
     private readonly TextBox pluginPath = new TextBox();
     private readonly TabControl output = new TabControl();
     private readonly RichTextBox packetPreview = new RichTextBox();
@@ -203,6 +206,7 @@ internal sealed class ParserWindow : Form
         diagnosticCapture.Text = LocalText.Text("Diagnostic capture (all packets)");
         diagnosticCapture.AutoSize = true;
         diagnosticCapture.Anchor = AnchorStyles.Left;
+        diagnosticCapture.CheckedChanged += DiagnosticCaptureChanged;
         row.Controls.Add(label, 0, 0);
         row.Controls.Add(packetLogFolder, 1, 0);
         row.Controls.Add(choosePacketLogFolder, 2, 0);
@@ -227,7 +231,6 @@ internal sealed class ParserWindow : Form
         pluginLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         plugins.Name = "pluginChoices";
         plugins.AccessibleName = LocalText.Text("Packet parser plugins to load");
-        plugins.CheckOnClick = true;
         plugins.IntegralHeight = false;
         plugins.Dock = DockStyle.Fill;
         plugins.SelectedIndexChanged += delegate { UpdateControls(); };
@@ -466,6 +469,7 @@ internal sealed class ParserWindow : Form
                 return;
             }
             run = new ParserRun(parserPath, parserScript, pid, replayPath, logDirectory, selected, diagnostics);
+            diagnosticChangePending = diagnostics;
             packetPreview.Clear();
             diagnosticPreview.Clear();
             packetLogFile.Visible = false;
@@ -503,6 +507,13 @@ internal sealed class ParserWindow : Form
         var finished = run.HasFinished;
         string packetText, diagnosticText;
         run.DrainOutput(out packetText, out diagnosticText);
+        bool diagnosticEnabled;
+        if (run.ReadDiagnosticState(out diagnosticEnabled))
+        {
+            diagnosticChangePending = false;
+            SetDiagnosticCheckbox(diagnosticEnabled);
+            UpdateControls();
+        }
         var logPath = run.PacketLogPath;
         if (logPath != null && logPath != packetLogFile.ToolTipText)
         {
@@ -544,10 +555,39 @@ internal sealed class ParserWindow : Form
         if (code != 0 && !(code == 2 && stopping))
             output.SelectedTab = diagnosticTab;
         captureStartup = CaptureStartup.None;
+        diagnosticChangePending = false;
         stopping = false;
         UpdateControls();
         if (closeRequested)
             Close();
+    }
+
+    private void DiagnosticCaptureChanged(object sender, EventArgs args)
+    {
+        if (updatingDiagnosticCheckbox || run == null || !run.CanToggleDiagnostic || stopping) return;
+        try
+        {
+            run.SetDiagnosticCapture(diagnosticCapture.Checked);
+            diagnosticChangePending = true;
+            UpdateControls();
+        }
+        catch (IOException error)
+        {
+            SetDiagnosticCheckbox(!diagnosticCapture.Checked);
+            status.Text = error.Message;
+        }
+        catch (InvalidOperationException error)
+        {
+            SetDiagnosticCheckbox(!diagnosticCapture.Checked);
+            status.Text = error.Message;
+        }
+    }
+
+    private void SetDiagnosticCheckbox(bool enabled)
+    {
+        updatingDiagnosticCheckbox = true;
+        try { diagnosticCapture.Checked = enabled; }
+        finally { updatingDiagnosticCheckbox = false; }
     }
 
     private static void AppendPreview(RichTextBox preview, string text)
@@ -608,7 +648,7 @@ internal sealed class ParserWindow : Form
         gamePid.Enabled = idle;
         choosePacketLogFolder.Enabled = idle;
         clearPacketLogFolder.Enabled = idle && packetLogFolder.TextLength > 0;
-        diagnosticCapture.Enabled = idle;
+        diagnosticCapture.Enabled = idle || (run.CanToggleDiagnostic && !stopping && !diagnosticChangePending);
         start.Enabled = idle;
         openReplay.Enabled = idle;
         stop.Enabled = !idle && !stopping;
@@ -627,6 +667,80 @@ internal sealed class ParserWindow : Form
         args.Cancel = true;
         closeRequested = true;
         StopRun(sender, args);
+    }
+
+    private sealed class PluginCheckList : CheckedListBox
+    {
+        private bool handlingSelectionNotification;
+        private int pressedCheckBox = NoMatches;
+
+        public PluginCheckList()
+        {
+            // The base control also uses this flag when handling Space.
+            CheckOnClick = true;
+        }
+
+        protected override void WmReflectCommand(ref Message message)
+        {
+            // WinForms can toggle a check state while processing a list selection.
+            var wasHandlingSelection = handlingSelectionNotification;
+            handlingSelectionNotification = true;
+            try { base.WmReflectCommand(ref message); }
+            finally { handlingSelectionNotification = wasHandlingSelection; }
+        }
+
+        protected override void OnItemCheck(ItemCheckEventArgs args)
+        {
+            if (handlingSelectionNotification)
+                args.NewValue = args.CurrentValue;
+            else
+                base.OnItemCheck(args);
+        }
+
+        protected override void OnMouseDown(MouseEventArgs args)
+        {
+            if (args.Button == MouseButtons.Left)
+                pressedCheckBox = CheckBoxAt(args.Location);
+            base.OnMouseDown(args);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs args)
+        {
+            if (args.Button == MouseButtons.Left)
+            {
+                var index = pressedCheckBox;
+                pressedCheckBox = NoMatches;
+                if (index != NoMatches && index == CheckBoxAt(args.Location))
+                    SetItemChecked(index, !GetItemChecked(index));
+            }
+            base.OnMouseUp(args);
+        }
+
+        private int CheckBoxAt(Point point)
+        {
+            var index = IndexFromPoint(point);
+            if (index == NoMatches)
+                return NoMatches;
+
+            var row = GetItemRectangle(index);
+            if (!row.Contains(point))
+                return NoMatches;
+
+            // Match CheckedListBox's glyph size, inset and vertical alignment.
+            const int inset = 1;
+            var size = 13;
+            if (Application.RenderWithVisualStyles)
+            {
+                using (var graphics = CreateGraphics())
+                {
+                    var state = GetItemChecked(index) ? CheckBoxState.CheckedNormal : CheckBoxState.UncheckedNormal;
+                    size = CheckBoxRenderer.GetGlyphSize(graphics, state).Width;
+                }
+            }
+            var x = RightToLeft == RightToLeft.Yes ? row.Right - inset - size : row.Left + inset;
+            var y = row.Top + Math.Min(Math.Max((Font.Height + 2 * inset - size) / 2, 0), row.Height - size);
+            return new Rectangle(x, y, size, size).Contains(point) ? index : NoMatches;
+        }
     }
 
     private sealed class PluginChoice

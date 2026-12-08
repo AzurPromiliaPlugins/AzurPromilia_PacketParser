@@ -44,7 +44,7 @@ public:
 
     // module_path is the provider file this image was mapped from; it only
     // selects the diagnostic log directory.
-    void Start(const wchar_t* module_path);
+    DWORD Start(const wchar_t* module_path);
     void Stop();
     void RequestStop();
     void FillStatus(HookStatus& status);

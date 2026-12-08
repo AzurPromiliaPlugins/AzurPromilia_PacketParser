@@ -11,9 +11,11 @@ maps the provider image with its own PE loader, the same division of work as
 Cabbird's launcher. The target gets no Windows loader module: the mapper applies
 relocations, a remote bootstrap resolves imports and registers the exception
 table, and only then does the image entry point and `AzurPromiliaHookStart` run.
-The helper reports the game PID and exits; the parser opens the publisher pipe
-itself. The parser must be started before the game; run it elevated when the
-launcher runs the game elevated.
+The injector reports `pid=<game pid>` only after both decode hooks are installed
+and the publisher pipe is listening; a rejected build returns
+`status=<Win32 code>` instead. The parser opens the publisher pipe itself. The
+parser must be started before the game; run it elevated when the launcher runs the
+game elevated.
 
 ## Manual mapping
 

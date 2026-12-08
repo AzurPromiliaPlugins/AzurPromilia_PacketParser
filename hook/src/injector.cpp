@@ -22,7 +22,7 @@ namespace {
 
 constexpr DWORD kDefaultTimeoutMs = 10 * 60 * 1000;
 constexpr DWORD kMaximumTimeoutMs = 24 * 60 * 60 * 1000;
-constexpr DWORD kPublisherPipeWaitMs = 10 * 1000;
+constexpr DWORD kPublisherPipeWaitMs = 60 * 1000;
 constexpr DWORD kAttachAccess =
     PROCESS_CREATE_THREAD | PROCESS_QUERY_INFORMATION | PROCESS_VM_OPERATION |
     PROCESS_VM_READ | PROCESS_VM_WRITE | SYNCHRONIZE;

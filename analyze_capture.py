@@ -7,7 +7,7 @@ import os
 import subprocess
 import sys
 from base64 import b64encode
-from contextlib import contextmanager, nullcontext
+from contextlib import closing, contextmanager, nullcontext
 from datetime import datetime
 from functools import partial
 from pathlib import Path
@@ -133,6 +133,22 @@ class PluginManager:
             if removed & plugin.packet_routes:
                 plugin.dispatch({"kind": "capture_gap", "dropped": 0})
 
+    def set_capture_all(self, enabled):
+        with self._lock:
+            if enabled == self._capture_all:
+                return
+            if self._stream is not None:
+                if enabled:
+                    self._stream.subscribe_all()
+                else:
+                    routes = self._requested_routes(self._plugins.values())
+                    for plugin in self._inactive.values():
+                        if not plugin.packet_routes <= routes:
+                            plugin.dispatch({"kind": "capture_gap", "dropped": 0})
+                    self._stream.set_subscriptions(routes)
+                    self._active_routes = routes
+            self._capture_all = enabled
+
     @contextmanager
     def subscribe(self, stream):
         with self._lock:
@@ -234,32 +250,87 @@ def open_diagnostic_capture(directory):
                               suffix=".capture", delete=False)
 
 
-def record_capture(frames, capture):
-    for frame in frames:
-        if frame.kind != HEARTBEAT or frame.dropped:
+class DiagnosticCapture:
+    def __init__(self, directory):
+        self.directory = directory
+        self._capture = None
+        self._offset = None
+        self._lock = RLock()
+        self._closed = False
+
+    def set_enabled(self, enabled, manager):
+        with self._lock:
+            if self._closed or self.directory is None:
+                raise ValueError("Choose a packet log folder for the diagnostic capture.")
+            if enabled == (self._capture is not None):
+                return
+            if enabled:
+                capture = open_diagnostic_capture(self.directory)
+                try:
+                    manager.set_capture_all(True)
+                except BaseException:
+                    capture.close()
+                    Path(capture.name).unlink(missing_ok=True)
+                    raise
+                self._capture = capture
+                self._offset = None
+            else:
+                manager.set_capture_all(False)
+                capture, self._capture = self._capture, None
+                capture.close()
+
+    @property
+    def path(self):
+        with self._lock:
+            return self._capture.name if self._capture is not None else ""
+
+    def write(self, frame):
+        with self._lock:
+            if self._capture is None or frame.kind == HEARTBEAT and not frame.dropped:
+                return
+            # A mid-session recording starts at its first frame without counting
+            # packets delivered before recording began as a replay gap.
+            if self._offset is None and frame.kind != INPUT_LOSS:
+                self._offset = max(0, frame.sequence - frame.dropped - (frame.kind == RECORD))
+            if self._offset and frame.kind != INPUT_LOSS:
+                frame = Frame(frame.kind, frame.sequence - self._offset, frame.dropped, frame.direction,
+                              frame.message_id, frame.timestamp_ns, frame.body)
             try:
-                hook_source.write_capture_frame(capture, frame)
+                hook_source.write_capture_frame(self._capture, frame)
             except OSError as error:
                 raise PacketLogError(f"Could not write diagnostic capture: {error}") from error
-        yield frame
+
+    def record(self, frames):
+        for frame in frames:
+            self.write(frame)
+            yield frame
+
+    def close(self):
+        with self._lock:
+            self._closed = True
+            if self._capture is not None:
+                capture, self._capture = self._capture, None
+                capture.close()
 
 
-def packet_events(source, parser, message_ids=None, stop=None, *, packet_log=None, accepts_route=None):
+def packet_events(source, parser, message_ids=None, stop=None, *, packet_log=None, accepts_route=None,
+                  diagnostic=None):
     frames = source.frames(stop) if hasattr(source, "frames") else source
     for frame in frames:
         if stop is not None and stop.is_set():
             return
+        log = None if diagnostic is not None and diagnostic.path else packet_log
         if frame.kind == INPUT_LOSS:
             event = {
                 "kind": "capture_error",
                 "error": "Capture input was lost or the recording ended unexpectedly.",
             }
-            write_packet_log(packet_log, event)
+            write_packet_log(log, event)
             yield event
             continue
         if frame.dropped:
             event = {"kind": "capture_gap", "sequence": frame.sequence, "dropped": frame.dropped}
-            write_packet_log(packet_log, event)
+            write_packet_log(log, event)
             yield event
         if frame.kind != RECORD or (message_ids is not None and frame.message_id not in message_ids):
             continue
@@ -286,7 +357,7 @@ def packet_events(source, parser, message_ids=None, stop=None, *, packet_log=Non
                     "type": message.DESCRIPTOR.full_name,
                     "fields": MessageToDict(message, preserving_proto_field_name=True),
                 }
-        write_packet_log(packet_log, event, frame.body)
+        write_packet_log(log, event, frame.body)
         yield event
 
 
@@ -305,8 +376,9 @@ def source_events(args, message_ids, stop, manager, *, packet_log=None, capture=
         with hook_source.open_hook(args.game_pid or 0, args.dll,
                                    args.watch_timeout * 1000, stop) as stream, manager.subscribe(stream) as accepts:
             print("Connected to the capture publisher; waiting for packets.", file=sys.stderr, flush=True)
-            source = stream if capture is None else record_capture(stream.frames(stop), capture)
-            yield from packet_events(source, parser, message_ids, stop, packet_log=packet_log, accepts_route=accepts)
+            source = stream if capture is None else capture.record(stream.frames(stop))
+            yield from packet_events(source, parser, message_ids, stop, packet_log=packet_log, accepts_route=accepts,
+                                     diagnostic=capture if packet_log is not None else None)
     except (OSError, ValueError) as error:
         if stop is not None and stop.is_set() and getattr(error, "errno", None) == hook_source.ERROR_CANCELLED:
             return
@@ -351,14 +423,21 @@ def control_lines(finished):
             yield line
 
 
-def control_loop(manager, stop, finished):
-    """Read load/unload/stop commands from the launcher's stdin."""
+def control_loop(manager, stop, finished, capture=None):
+    """Read plugin, diagnostic capture, and stop commands from the launcher."""
     try:
         for line in control_lines(finished):
             command = line.decode("utf-8", "replace").rstrip("\r\n")
             if command == "stop":
                 break
             action, separator, value = command.partition("\t")
+            if action == "diagnostic" and value in ("0", "1") and capture is not None:
+                try:
+                    capture.set_enabled(value == "1", manager)
+                except (OSError, PluginError, ValueError) as error:
+                    print(f"Could not change diagnostic capture: {error}", file=sys.stderr, flush=True)
+                print(f"Diagnostic capture: {capture.path}", file=sys.stderr, flush=True)
+                continue
             if not separator or not value:
                 print(f"Unknown plugin command: {command}", file=sys.stderr, flush=True)
                 continue
@@ -475,6 +554,9 @@ def main():
     dispatch = partial(manager.dispatch, emit_unhandled=False) if args.desktop_output else manager.dispatch
     # Exit codes 1 and 2 retain their CLI error and interrupted-reader meanings.
     capture_failure = DESKTOP_CAPTURE_FAILED if args.desktop_output and args.replay is None else 1
+    desktop_live = args.desktop_output and args.stop_on_stdin and args.replay is None
+    packet_directory = args.packet_log_dir or (args.diagnostic_capture_dir if desktop_live else None)
+    diagnostic_directory = args.diagnostic_capture_dir or (args.packet_log_dir if desktop_live else None)
     status = 0
     try:
         if stop is not None:
@@ -484,12 +566,18 @@ def main():
         dispatching = True
         for plugin in args.plugin:
             manager.load(plugin)
-        with (open_packet_log(args.packet_log, args.packet_log_dir) as packet_log,
-              open_diagnostic_capture(args.diagnostic_capture_dir) as capture):
-            if args.packet_log_dir is not None or capture is not None:
-                print(f"Packet log: {(capture or packet_log).name}", file=sys.stderr, flush=True)
+        with (open_packet_log(args.packet_log, packet_directory) as packet_log,
+              closing(DiagnosticCapture(diagnostic_directory)) as capture):
+            if args.diagnostic_capture_dir is not None:
+                capture.set_enabled(True, manager)
+            if packet_directory is not None or capture.path:
+                print(f"Packet log: {packet_log.name if packet_log is not None else capture.path}",
+                      file=sys.stderr, flush=True)
+            if desktop_live and capture.path:
+                print(f"Diagnostic capture: {capture.path}", file=sys.stderr, flush=True)
             if stop is not None:
-                control = Thread(target=control_loop, args=(manager, stop, finished), daemon=True)
+                control = Thread(target=control_loop,
+                                 args=(manager, stop, finished, capture if desktop_live else None), daemon=True)
                 control.start()
             try:
                 for event in source_events(args, message_ids, stop, manager, packet_log=packet_log, capture=capture):
@@ -503,7 +591,7 @@ def main():
                             dispatch(event)
                         except PluginError as error:
                             dispatching = False
-                            if capture is None and packet_log is None:
+                            if not capture.path and packet_log is None:
                                 raise
                             status = status or 1
                             print(f"Plugin processing stopped. Diagnostic recording continues: {error}",
@@ -511,8 +599,7 @@ def main():
             except KeyboardInterrupt:
                 pass
             except BrokenPipeError:
-                if capture is not None:
-                    hook_source.write_capture_frame(capture, Frame(INPUT_LOSS, 0, 0, 0, 0, 0, b""))
+                capture.write(Frame(INPUT_LOSS, 0, 0, 0, 0, 0, b""))
                 raise
             except (DecodeError, EOFError, KeyError, OSError, TypeError, ValueError,
                     LiveCaptureError, PacketLogError, PluginError) as error:
@@ -521,8 +608,7 @@ def main():
                 print(error, file=sys.stderr)
                 if not isinstance(error, PacketLogError):
                     write_packet_log(packet_log, event)
-                    if capture is not None:
-                        hook_source.write_capture_frame(capture, Frame(INPUT_LOSS, 0, 0, 0, 0, 0, b""))
+                    capture.write(Frame(INPUT_LOSS, 0, 0, 0, 0, 0, b""))
                 if dispatching and not isinstance(error, PluginError):
                     dispatch(event)
 

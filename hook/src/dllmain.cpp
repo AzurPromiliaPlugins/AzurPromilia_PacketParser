@@ -30,8 +30,7 @@ extern "C" AZUR_HOOK_API uint32_t AzurPromiliaHookVersion(void) { return 1; }
 // this export second, outside the loader lock. DllMain stays inert so the same
 // image also works if it is ever loaded normally.
 extern "C" AZUR_HOOK_API uint32_t AzurPromiliaHookStart(const wchar_t* module_path) {
-    azur::Producer::Instance().Start(module_path);
-    return ERROR_SUCCESS;
+    return azur::Producer::Instance().Start(module_path);
 }
 
 extern "C" AZUR_HOOK_API uint32_t AzurPromiliaHookStatusQuery(AzurHookStatus* status) {

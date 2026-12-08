@@ -172,14 +172,14 @@ Producer& Producer::Instance() {
     return *instance;
 }
 
-void Producer::Start(const wchar_t* module_path) {
+DWORD Producer::Start(const wchar_t* module_path) {
     LogInit(module_path, LogRole::Publisher);
     if (!IsGameProcessHost()) {
         Log("AzurCapture started outside AzurPromilia; producer disabled");
-        return;
+        return ERROR_SUCCESS;
     }
     if (running_.exchange(true)) {
-        return;
+        return ERROR_SUCCESS;
     }
     Log("AzurCapture starting in process %lu", GetCurrentProcessId());
     g_producer = this;
@@ -192,23 +192,16 @@ void Producer::Start(const wchar_t* module_path) {
         running_ = false;
         g_producer = nullptr;
         Log("Could not allocate the packet decoder");
-        return;
+        return ERROR_NOT_ENOUGH_MEMORY;
     }
     decoder_.store(decoder, std::memory_order_release);
 
-    const DWORD status = pipe_.Start();
-    if (status != ERROR_SUCCESS) {
-        last_error_ = status;
-        Log("Capture pipe startup failed status=%lu", status);
-        running_ = false;
-        g_producer = nullptr;
-        return;
-    }
-    pipe_started_ = true;
-    Log("Capture pipe ready as \\\\.\\pipe\\azur-capture-v2-%lu", GetCurrentProcessId());
-
+    // The publisher pipe is created only after both decode hooks are installed.
+    // The injector treats the pipe as proof of success, so exposing it earlier
+    // would report an attach even when the audited hooks were rejected.
     setup_thread_ = std::thread(&Producer::SetupThreadMain, this);
     decode_thread_ = std::thread(&Producer::DecodeThreadMain, this);
+    return ERROR_SUCCESS;
 }
 
 void Producer::Stop() {
@@ -260,7 +253,19 @@ void Producer::SetupThreadMain() {
     }
     if (!InstallHooks()) {
         RequestStop();
+        return;
     }
+    const DWORD pipe_status = pipe_.Start();
+    if (pipe_status != ERROR_SUCCESS) {
+        last_error_ = pipe_status;
+        Log("Capture pipe startup failed status=%lu", pipe_status);
+        RequestStop();
+        // Hooks are already installed; leave the game with its original code.
+        RemoveHooks();
+        return;
+    }
+    pipe_started_ = true;
+    Log("Capture pipe ready as \\\\.\\pipe\\azur-capture-v2-%lu", GetCurrentProcessId());
 }
 
 bool Producer::InstallHooks() {

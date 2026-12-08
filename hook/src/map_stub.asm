@@ -86,9 +86,15 @@ call_entry:
     jz      finish
     mov     rcx, qword ptr [rbx+88]
     call    rax
+    test    eax, eax
+    jnz     fail_start
 
 finish:
     mov     dword ptr [rbx+20], 0
+    jmp     done
+
+fail_start:
+    mov     dword ptr [rbx+20], eax
     jmp     done
 
 fail_load:

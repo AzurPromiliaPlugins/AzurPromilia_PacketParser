@@ -10,6 +10,7 @@ internal sealed class ParserRun : IDisposable
     private const int PendingLineLimit = 160;
     private const int LineLengthLimit = 8192;
     private const string PacketLogPrefix = "Packet log: ";
+    private const string DiagnosticCapturePrefix = "Diagnostic capture: ";
     private const string PublisherConnectedMessage = "Connected to the capture publisher; waiting for packets.";
     public const int CaptureFailedExitCode = 3;
     private readonly Process process;
@@ -23,11 +24,16 @@ internal sealed class ParserRun : IDisposable
     private bool publisherConnected;
     private bool stopRequested;
     private string packetLogPath;
+    private string diagnosticPath;
+    private bool diagnosticStateChanged;
+
+    public bool CanToggleDiagnostic { get; private set; }
 
     public ParserRun(string parser, string script, uint gamePid, string replayPath, string packetLogDirectory,
         IEnumerable<string> plugins, bool diagnosticCapture = false)
     {
         expectPacketLogPath = packetLogDirectory != null;
+        CanToggleDiagnostic = replayPath == null && expectPacketLogPath;
         var arguments = new StringBuilder();
         if (script != null)
             arguments.Append("-B ").Append(QuoteArgument(script)).Append(' ');
@@ -87,7 +93,18 @@ internal sealed class ParserRun : IDisposable
 
     public string PacketLogPath
     {
-        get { lock (outputLock) return packetLogPath; }
+        get { lock (outputLock) return diagnosticPath ?? packetLogPath; }
+    }
+
+    public bool ReadDiagnosticState(out bool enabled)
+    {
+        lock (outputLock)
+        {
+            enabled = diagnosticPath != null;
+            var changed = diagnosticStateChanged;
+            diagnosticStateChanged = false;
+            return changed;
+        }
     }
 
     public bool PublisherConnected
@@ -121,6 +138,15 @@ internal sealed class ParserRun : IDisposable
             if (process.HasExited)
                 return;
             WriteCommand((enabled ? "load\t" : "unload\t") + plugin);
+        }
+    }
+
+    public void SetDiagnosticCapture(bool enabled)
+    {
+        lock (inputLock)
+        {
+            if (process.HasExited) throw new InvalidOperationException(LocalText.Text("Input complete"));
+            WriteCommand(enabled ? "diagnostic\t1" : "diagnostic\t0");
         }
     }
 
@@ -176,6 +202,13 @@ internal sealed class ParserRun : IDisposable
             {
                 packetLogPath = value.Substring(PacketLogPrefix.Length);
                 return;
+            }
+            if (error && CanToggleDiagnostic && value.StartsWith(DiagnosticCapturePrefix, StringComparison.Ordinal))
+            {
+                diagnosticPath = value.Length == DiagnosticCapturePrefix.Length
+                    ? null : value.Substring(DiagnosticCapturePrefix.Length);
+                diagnosticStateChanged = true;
+                if (diagnosticPath == null) return;
             }
             if (error && value == PublisherConnectedMessage)
                 publisherConnected = true;

@@ -40,7 +40,8 @@ def run(channel):
                             capture_all=settings["capture_all"], report_loads=False,
                             message_ids=set(settings["message_ids"]) if settings["filter_ids"] else None,
                             emit=lambda event: send(channel, {"op": "emit", "value": event}))
-    actions = {"load": manager.load, "unload": manager.unload, "event": manager.dispatch}
+    actions = {"load": manager.load, "unload": manager.unload, "event": manager.dispatch,
+               "capture_all": manager.set_capture_all}
     subscription = None
     try:
         send(channel, {"op": "ok"})

@@ -19,9 +19,11 @@ In a live run the parser requests the union of its plugins' directional packet r
 
 To record every decoded inbound and outbound packet, choose a packet log folder,
 check **Diagnostic capture (all packets)**, and press **Start**. The parser starts the publisher through its installed provider.
-Diagnostic mode writes a `diagnostic-*.capture` file in the selected folder.
-Open it with **Open replay…** to inspect or export the packets. Enabled plugins
-continue to receive their declared routes during recording.
+
+You can also check or uncheck **Diagnostic capture (all packets)** during a live run.
+Each time you turn it on, the parser starts a new `diagnostic-*.capture` file in the selected folder.
+Turning it off closes that file and resumes the regular packet log. Loaded plugins continue running.
+Use **Open replay…** to inspect or export a saved capture.
 
 ```powershell
 .\dist\AzurPromilia_PacketParser.exe --diagnostic-capture-dir .\logs

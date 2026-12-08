@@ -124,7 +124,7 @@ class PluginBoundary:
                     if kind == "emit" and isinstance(result, dict):
                         self.emit(result)
                         continue
-                    if kind == "routes" and self.stream is not None and op in {"subscribe", "load", "unload"}:
+                    if kind == "routes" and self.stream is not None and op in {"subscribe", "load", "unload", "capture_all"}:
                         try:
                             self._apply_routes(result)
                         except (OSError, ValueError, TypeError) as error:
@@ -189,6 +189,24 @@ class PluginBoundary:
     def accepts_route(self, route):
         with self.lock:
             return self.capture_all or route in self.routes
+
+    def set_capture_all(self, enabled):
+        with self.lock:
+            if enabled == self.capture_all:
+                return
+            previous, self.capture_all = self.capture_all, enabled
+            try:
+                if self.channel is not None:
+                    self._call("capture_all", enabled)
+                elif self.stream is not None:
+                    if enabled:
+                        self.stream.subscribe_all()
+                    else:
+                        self.stream.set_subscriptions(self.routes)
+            except BaseException:
+                self.capture_all = previous
+                raise
+            self.settings["capture_all"] = enabled
 
     def dispatch(self, event, *, emit_unhandled=True):
         with self.lock:

@@ -20,7 +20,7 @@ from unittest.mock import MagicMock, Mock, patch
 
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT))
-from analyze_capture import PluginManager, main, open_window, packet_events
+from analyze_capture import DiagnosticCapture, PluginManager, main, open_window, packet_events
 import hook_source
 from hook_source import (ATTACH_PIPE_WAIT_MS, FRAME_HEADER, HEARTBEAT, INPUT_LOSS, RECORD,
                          SUBSCRIPTION_APPLIED, Frame, HookStream, open_hook, replay_frames, write_capture_frame)
@@ -373,6 +373,60 @@ class AnalyzerTests(unittest.TestCase):
         stream.subscribe_all.assert_called_once_with()
         stream.set_subscriptions.assert_not_called()
 
+    def test_live_diagnostic_toggle_records_separate_segments_and_restores_filter(self):
+        from plugin_bridge import PluginBoundary
+
+        stream = Mock()
+        manager = PluginBoundary(PROJECT, live=True, emit=Mock(), windows=False, message_ids={503}, capture_all=False)
+        with TemporaryDirectory() as folder, manager.subscribe(stream) as accepts:
+            capture = DiagnosticCapture(Path(folder))
+            self.addCleanup(capture.close)
+            paths = []
+
+            def frames():
+                yield record(40, 503, PING_7)
+                capture.set_enabled(True, manager)
+                self.assertTrue(accepts((2, 65000)))
+                paths.append(Path(capture.path))
+                yield record(41, 65000, b"untyped")
+                yield record(43, 0, b"", kind=HEARTBEAT, direction=0, dropped=2)
+                capture.set_enabled(False, manager)
+                self.assertFalse(accepts((2, 65000)))
+                yield record(44, 503, PING_9)
+                capture.set_enabled(True, manager)
+                paths.append(Path(capture.path))
+                yield record(45, 65000, b"next")
+                capture.set_enabled(False, manager)
+                yield record(46, 503, PING_7)
+
+            log = StringIO()
+            events = list(packet_events(capture.record(frames()), self.parser,
+                                        accepts_route=accepts, packet_log=log, diagnostic=capture))
+            self.assertEqual([e["sequence"] for e in events], [40, 41, 43, 44, 45, 46])
+            self.assertEqual([json.loads(line)["sequence"] for line in log.getvalue().splitlines()], [40, 44, 46])
+            self.assertNotEqual(paths[0], paths[1])
+            for path, expected in zip(paths, [
+                [record(1, 65000, b"untyped"), record(3, 0, b"", kind=HEARTBEAT, direction=0, dropped=2)],
+                [record(1, 65000, b"next")],
+            ]):
+                with path.open("rb") as replay:
+                    self.assertEqual(list(replay_frames(replay)), expected)
+        self.assertEqual(stream.subscribe_all.call_count, 2)
+        self.assertEqual([c.args[0] for c in stream.set_subscriptions.call_args_list], [{(1, 503), (2, 503)}] * 3)
+
+    def test_failed_diagnostic_enable_keeps_regular_capture(self):
+        stream = Mock()
+        stream.subscribe_all.side_effect = OSError("publisher refused")
+        manager = PluginManager(PROJECT, live=True, emit=Mock(), message_ids={503})
+        with TemporaryDirectory() as folder, manager.subscribe(stream) as accepts:
+            capture = DiagnosticCapture(Path(folder))
+            with self.assertRaisesRegex(OSError, "publisher refused"):
+                capture.set_enabled(True, manager)
+            self.assertEqual(capture.path, "")
+            self.assertTrue(accepts((2, 503)))
+            self.assertFalse(accepts((2, 65000)))
+            self.assertEqual(list(Path(folder).iterdir()), [])
+
     def test_malformed_typed_records(self):
         frames = [
             record(1, 503, b"\xff\xff", SECOND),
@@ -403,6 +457,7 @@ class AnalyzerTests(unittest.TestCase):
         cases = [
             (0, b"pid=1234\nstatus=5\n", "Win32 status 5"),
             (1, b"status=5\n", "Win32 status 5"),
+            (1, b"status=2\n", "never became ready"),
             (1, b"pid=1234\n", "exited with code 1 without a failure status"),
             (1, b"status=invalid\n", "returned an invalid startup status"),
         ]
@@ -430,29 +485,30 @@ class AnalyzerTests(unittest.TestCase):
         with patch("hook_source.subprocess.Popen", return_value=helper):
             self.assertEqual(hook_source.launch_injector(Path("fixture.exe"), Path("fixture.dll"), 100), 1234)
 
-    def test_injector_attempt_error_is_shown_before_the_final_result(self):
+    def test_successful_injector_does_not_print_transient_attempt_errors(self):
         helper = Mock(pid=4321, returncode=0, stdin=BytesIO(), stdout=BytesIO(b"pid=1234\n"))
-        with TemporaryDirectory() as directory, redirect_stderr(StringIO()) as diagnostics:
-            root = Path(directory)
-            log = root / "AzurCapture.injector.4321.log"
+        helper.poll.return_value = 0
+        with redirect_stderr(StringIO()) as diagnostics, \
+                patch("hook_source.subprocess.Popen", return_value=helper):
+            self.assertEqual(hook_source.launch_injector(Path("fixture.exe"), Path("fixture.dll"), 100), 1234)
+        self.assertEqual(diagnostics.getvalue(), "")
 
-            def poll():
-                if helper.poll.call_count == 1:
-                    timestamp = datetime.now().isoformat(sep=" ", timespec="milliseconds")
-                    log.write_text("2000-01-01 00:00:00.000  Old failure status=21\n"
-                                   f"{timestamp}  Attempt failed status=5\n"
-                                   f"{timestamp}  Same attempt detail status=5\n", encoding="utf-8")
-                    return None
-                self.assertIn("attempt reported Win32 status 5", diagnostics.getvalue())
-                return 0
+    def test_injector_failure_includes_the_helper_log(self):
+        helper = Mock(pid=4321, returncode=1, stdin=BytesIO(), stdout=BytesIO(b"status=2\n"))
+        helper.poll.return_value = 1
+        with patch("hook_source.subprocess.Popen", return_value=helper):
+            with self.assertRaises(OSError) as error:
+                hook_source.launch_injector(Path("fixture.exe"), Path("fixture.dll"), 100)
+        self.assertIn("Capture helper log:", str(error.exception))
+        self.assertIn("AzurCapture.injector.4321.log", str(error.exception))
 
-            helper.poll.side_effect = poll
-            with (patch("hook_source.subprocess.Popen", return_value=helper),
-                  patch("hook_source.time.sleep")):
-                self.assertEqual(hook_source.launch_injector(root / "fixture.exe", root / "fixture.dll", 100), 1234)
-            self.assertEqual(diagnostics.getvalue().count("Win32 status 5"), 1)
-            self.assertNotIn("Win32 status 21", diagnostics.getvalue())
-            self.assertIn(str(log), diagnostics.getvalue())
+    def test_injector_unready_publisher_explains_build_mismatch(self):
+        log = Path("AzurCapture.injector.4321.log")
+        error = hook_source._publisher_error(hook_source.ERROR_FILE_NOT_FOUND, 600000, log)
+        message = str(error)
+        self.assertIn("never became ready", message)
+        self.assertIn("same release", message)
+        self.assertIn(str(log), message)
 
     @patch("analyze_capture.is_administrator", return_value=True)
     def test_desktop_reports_incomplete_publisher_startup_despite_successful_helper(self, admin):

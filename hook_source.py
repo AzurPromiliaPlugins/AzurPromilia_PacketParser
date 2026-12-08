@@ -203,54 +203,42 @@ def find_provider(explicit=None):
     return dll, injector
 
 
-def _publisher_error(status, timeout_ms=None):
+def _publisher_error(status, timeout_ms=None, log_path=None):
     detail = ctypes.FormatError(ctypes.c_int32(status).value).strip()
+    log_hint = f" Capture helper log: {log_path}." if log_path is not None else ""
     if status == ERROR_TIMEOUT and timeout_ms is not None:
-        return OSError(status, f"No new AzurPromilia.exe appeared within {timeout_ms / 1000:g} seconds.")
+        return OSError(status, f"No new AzurPromilia.exe appeared within {timeout_ms / 1000:g} "
+                               f"seconds. Start the parser before launching the game.{log_hint}")
     if status == ERROR_CANCELLED:
-        return OSError(status, "Waiting for AzurPromilia.exe was cancelled.")
+        return OSError(status, "Waiting for AzurPromilia.exe was cancelled." + log_hint)
     if status == ERROR_NOT_SUPPORTED:
         return OSError(status, "The installed capture provider cannot be mapped: its image uses "
-                               "static TLS. Install the matching provider.")
+                               "static TLS. Install the provider shipped with this parser release."
+                        + log_hint)
     if status == ERROR_PROC_NOT_FOUND:
         return OSError(status, "The installed capture provider is missing its start export. "
-                               "Install the matching capture provider.")
+                               "Install the provider shipped with this parser release." + log_hint)
+    if status == ERROR_FILE_NOT_FOUND:
+        return OSError(status, "The capture provider was injected but its publisher never became "
+                               "ready. The game build may not match the audited provider, so its "
+                               "decode hooks were rejected, or the game is still loading (or exited) "
+                               "before GameAssembly.dll appeared. Use the provider and parser from "
+                               "the same release, confirm the game version is supported, and keep "
+                               "the parser running while the game reaches its login screen."
+                        + log_hint)
     hint = ""
     if status == ERROR_ACCESS_DENIED:
         hint = (" AzurPromilia's ACE protection blocks user-mode injection; running the parser "
-                "as administrator does not override it.")
+                "as administrator does not override it. Close other overlays and anti-cheat tools, "
+                "then retry.")
     elif status == ERROR_MOD_NOT_FOUND:
-        hint = " A provider dependency could not be loaded in the game process."
-    elif status == ERROR_FILE_NOT_FOUND:
-        hint = " The provider was mapped but did not start its publisher pipe in the game process."
+        hint = (" A provider dependency could not be loaded in the game process. Install the "
+                "provider from the same release as the parser.")
+    elif status == ERROR_INVALID_DATA:
+        hint = (" The provider image or the game build did not match the audited files. Use the "
+                "matching provider and parser release.")
     return OSError(status, f"Could not start the capture publisher through {INJECTOR_NAME} "
-                           f"(Win32 status {status}). {detail}{hint}")
-
-
-def _relay_injector_diagnostics(log_path, offset, started, reported):
-    try:
-        with log_path.open("rb") as log:
-            log.seek(offset)
-            while line := log.readline():
-                if not line.endswith(b"\n"):
-                    break
-                offset = log.tell()
-                timestamp, separator, message = line.partition(b"  ")
-                if not separator or timestamp < started:
-                    continue
-                _, separator, status_text = message.rstrip().rpartition(b" status=")
-                if not separator or len(status_text) > 10 or not status_text.isdigit():
-                    continue
-                status = int(status_text)
-                if not 0 < status <= 0xFFFFFFFF or status in reported:
-                    continue
-                reported.add(status)
-                detail = ctypes.FormatError(ctypes.c_int32(status).value).strip()
-                print(f"Capture helper attempt reported Win32 status {status}. {detail} "
-                      f"Injector log: {log_path}", file=sys.stderr, flush=True)
-    except OSError:
-        pass
-    return offset
+                           f"(Win32 status {status}). {detail}{hint}{log_hint}")
 
 
 def launch_injector(injector, dll, timeout_ms, stop=None):
@@ -258,18 +246,14 @@ def launch_injector(injector, dll, timeout_ms, stop=None):
     executable = Path(injector).resolve()
     command = [str(executable), "--dll", str(Path(dll).resolve()),
                "--timeout-ms", str(int(timeout_ms))]
-    started = datetime.now().isoformat(sep=" ", timespec="milliseconds").encode("ascii")
     process = subprocess.Popen(
         command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
         cwd=str(executable.parent), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
     log_path = executable.with_name(f"AzurCapture.injector.{process.pid}.log")
-    offset = 0
-    reported = set()
     cancelled = False
     try:
         while process.poll() is None:
-            offset = _relay_injector_diagnostics(log_path, offset, started, reported)
             if stop is not None and stop.is_set():
                 cancelled = True
                 try:
@@ -283,7 +267,6 @@ def launch_injector(injector, dll, timeout_ms, stop=None):
                     process.wait()
                 break
             time.sleep(0.1)
-        _relay_injector_diagnostics(log_path, offset, started, reported)
         output = process.stdout.read(4096).decode("utf-8", "replace")
     finally:
         for stream in (process.stdin, process.stdout):
@@ -292,7 +275,7 @@ def launch_injector(injector, dll, timeout_ms, stop=None):
             except OSError:
                 pass
     if cancelled:
-        raise _publisher_error(ERROR_CANCELLED)
+        raise _publisher_error(ERROR_CANCELLED, log_path=log_path)
     fields = {}
     for line in output.splitlines():
         key, separator, value = line.partition("=")
@@ -303,11 +286,13 @@ def launch_injector(injector, dll, timeout_ms, stop=None):
     except ValueError:
         status = -1
     if not 0 <= status <= 0xFFFFFFFF:
-        raise OSError(f"{INJECTOR_NAME} returned an invalid startup status.")
+        raise OSError(f"{INJECTOR_NAME} returned an invalid startup status. "
+                      f"Capture helper log: {log_path}.")
     if status:
-        raise _publisher_error(status, timeout_ms)
+        raise _publisher_error(status, timeout_ms, log_path)
     if process.returncode != 0:
-        raise OSError(f"{INJECTOR_NAME} exited with code {process.returncode} without a failure status.")
+        raise OSError(f"{INJECTOR_NAME} exited with code {process.returncode} without a failure "
+                      f"status. Capture helper log: {log_path}.")
     try:
         pid = int(fields.get("pid", "0"))
     except ValueError:
