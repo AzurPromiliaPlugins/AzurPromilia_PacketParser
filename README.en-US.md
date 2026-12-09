@@ -2,6 +2,8 @@
 
 [简体中文](README.md) · **English (US)**
 
+[![Total downloads](https://img.shields.io/github/downloads/AzurPromiliaPlugins/AzurPromilia_PacketParser/total.svg)](https://github.com/AzurPromiliaPlugins/AzurPromilia_PacketParser/releases)
+
 A Windows x64 plugin platform for the mainland Azur Promilia client. It provides plugins with decoded network packets from live capture and saved replays. Plugins use a shared SDK to declare which messages they need.
 
 | Release repository | Windows file |

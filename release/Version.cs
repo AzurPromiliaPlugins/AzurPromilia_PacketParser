@@ -6,5 +6,5 @@ using System.Reflection;
 
 internal static class ReleaseVersion
 {
-    internal const string Number = "0.1.0";
+    internal const string Number = "0.1.1";
 }

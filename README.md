@@ -2,6 +2,8 @@
 
 **简体中文** · [English (US)](README.en-US.md)
 
+[![总下载量](https://img.shields.io/github/downloads/AzurPromiliaPlugins/AzurPromilia_PacketParser/total.svg)](https://github.com/AzurPromiliaPlugins/AzurPromilia_PacketParser/releases)
+
 面向《蓝色星原：旅谣》国服客户端的 Windows x64 插件平台。平台从实时采集或已保存的回放中读取网络封包，并将解码后的数据提供给插件。插件通过统一的 SDK 声明需要接收的消息。
 
 | 发布仓库 | Windows 文件 |

@@ -1,6 +1,7 @@
 .gitattributes
 .github/workflows/windows-release.yml
 .gitignore
+CHANGELOG.zh-CN.md
 LICENSE
 Localization/LanguageMenu.cs
 Localization/LocalText.cs
