@@ -13,6 +13,19 @@ constexpr uint8_t kFlagRc4 = 0x02;
 constexpr uint8_t kFlagGcm = 0x04;
 constexpr uint8_t kKnownFlags = 0x07;
 
+// Private account/session traffic never enters the publisher, even for all-record subscribers.
+// Keep in sync with ACCOUNT_PACKET_IDS in hook_source.py (checked by the parser tests).
+constexpr uint16_t kAccountPacketIds[] = {
+    1001, 1002, 5001, 5013, 5014, 5024, 5025, 10911, 10912, 10913, 10914,
+};
+
+bool IsAccountPacket(uint16_t id) {
+    for (const auto candidate : kAccountPacketIds) {
+        if (id == candidate) return true;
+    }
+    return false;
+}
+
 uint16_t ReadBig16(const uint8_t* data) {
     return static_cast<uint16_t>((static_cast<uint16_t>(data[0]) << 8) | data[1]);
 }
@@ -42,6 +55,7 @@ bool Decoder::PublishInbound(const uint8_t* record, size_t length, uint64_t time
         ++stats_.invalid;
         return false;
     }
+    if (IsAccountPacket(message_id)) return true;
     // UnPackHeader already authenticated, decrypted and expanded the body, so
     // the compression bit is historical and the bytes at offset 25 are final.
     const uint8_t* body = record + kHeaderSize;
@@ -62,6 +76,7 @@ bool Decoder::PublishOutbound(const uint8_t* record, size_t length, uint64_t tim
         return false;
     }
 
+    if (IsAccountPacket(message_id)) return true;
     const uint8_t protection = flags & (kFlagRc4 | kFlagGcm);
     const uint8_t* body = record + kHeaderSize;
     size_t body_size = length - kHeaderSize;

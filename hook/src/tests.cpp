@@ -13,6 +13,7 @@
 #include "test_fixtures.h"
 
 extern "C" int TestTarget(int, int);
+extern "C" int TestPushTarget(int, int);
 extern "C" void TestStub();
 extern "C" void* g_test_continue = nullptr;
 extern "C" unsigned long long g_test_calls = 0;
@@ -178,19 +179,9 @@ void TestOutboundXorStartup() {
     CHECK(record.size() == 411);
     CHECK(record[4] == 0x00);
     CHECK(decoder.PublishOutbound(record.data(), record.size(), 13));
-    CHECK(collector.items.size() == 1);
-    if (!collector.items.empty()) {
-        const auto& item = collector.items[0];
-        CHECK(item.message_id == 5001);
-        CHECK(item.body.size() == 386);
-        size_t run = 0;
-        size_t best = 0;
-        for (uint8_t byte : item.body) {
-            run = byte == 'A' ? run + 1 : 0;
-            best = run > best ? run : best;
-        }
-        CHECK(best == 345);
-    }
+    CHECK(collector.items.empty());
+    CHECK(decoder.stats().published == 0);
+    CHECK(decoder.stats().invalid == 0);
 }
 
 void TestOutboundCompressedGcm() {
@@ -286,17 +277,25 @@ void TestInboundStartupToken() {
     // UnPackHeader already removed the repeating XOR; simulate that result.
     azur::XorRecord(record.data(), record.size(), FixtureTable());
     CHECK(decoder.PublishInbound(record.data(), record.size(), 22));
-    CHECK(collector.items.size() == 1);
-    if (!collector.items.empty()) {
-        const auto& item = collector.items[0];
-        CHECK(item.message_id == 5014);
-        CHECK(item.body.size() == 38);
-        const uint8_t expected_prefix[6] = {0x20, 0x01, 0x28, 0x03, 0x3A, 0x20};
-        CHECK(item.body.size() >= sizeof(expected_prefix));
-        if (item.body.size() >= sizeof(expected_prefix)) {
-            CHECK(std::memcmp(item.body.data(), expected_prefix, sizeof(expected_prefix)) == 0);
-        }
+    CHECK(collector.items.empty());
+    CHECK(decoder.stats().published == 0);
+    CHECK(decoder.stats().invalid == 0);
+}
+
+void TestAccountPrivacy() {
+    Collector collector;
+    azur::Decoder decoder(&Collector::Publish, &collector, Options());
+    constexpr uint16_t ids[] = {1001, 5001, 5013, 5014, 5025, 10911, 10912, 10913, 10914};
+    for (const auto id : ids) {
+        const auto record = MakeRecord(id, 0x04, {1, 2});
+        CHECK(decoder.PublishInbound(record.data(), record.size(), 1));
+        CHECK(decoder.PublishOutbound(record.data(), record.size(), 2));
     }
+    CHECK(collector.items.empty());
+    CHECK(decoder.stats().published == 0);
+    const auto notification = MakeRecord(17000, 0x04, {8, 7});
+    CHECK(decoder.PublishInbound(notification.data(), notification.size(), 3));
+    CHECK(collector.items.size() == 1);
 }
 
 void TestCompressedRecordFailure() {
@@ -331,7 +330,50 @@ void TestDecodePointStub() {
     CHECK(g_test_calls == 2);
     CHECK(azur::RemoveInlineHook(hook));
     CHECK(TestTarget(1, 2) == 3);
-    CHECK(g_test_calls == 2);}
+    CHECK(g_test_calls == 2);
+}
+
+void TestLongPrologueStub() {
+    const uint8_t expected[6] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55};
+    CHECK(TestPushTarget(7, 9) == 16);
+    azur::InlineHook hook;
+    CHECK(azur::InstallInlineHook(hook, reinterpret_cast<void*>(&TestPushTarget), expected,
+                                  sizeof(expected), reinterpret_cast<void*>(&TestStub),
+                                  reinterpret_cast<void**>(&g_test_continue)));
+    CHECK(hook.installed);
+    CHECK(hook.copied == sizeof(expected));
+    const unsigned long long before = g_test_calls;
+    CHECK(TestPushTarget(7, 9) == 16);
+    CHECK(g_test_calls == before + 1);
+    CHECK(g_test_last_self == 7);
+    CHECK(g_test_last_second == 9);
+    CHECK(azur::RemoveInlineHook(hook));
+    CHECK(TestPushTarget(1, 2) == 3);
+    CHECK(g_test_calls == before + 1);
+}
+
+void TestRegionalProfiles() {
+    CHECK(azur::targets::kProfileCount == 4);
+    const auto* mainland = azur::targets::FindProfile(
+        "a7ac36323cb2507028bab1bca56919dc474f1befeaa2a80ed5647a4cd63c2435");
+    CHECK(mainland != nullptr);
+    CHECK(mainland->send_stream_offset == 0x60);
+    CHECK(mainland->receive_stream_offset == 0x68);
+    CHECK(mainland->unpack_packet_prologue_size == 5);
+    CHECK(mainland->serialize_message_prologue_size == 5);
+    const auto* korea = azur::targets::FindProfile(
+        "d278bd40b035e0638ad7497ea771459ff3048d188e69202aa04ea23e7cc78cd5");
+    CHECK(korea != nullptr);
+    CHECK(korea->unpack_packet_prologue_size == 5);
+    CHECK(korea->serialize_message_prologue_size == 6);
+    CHECK(korea->serialize_message_prologue[5] == 0x55);
+    CHECK(azur::targets::FindProfile("00") == nullptr);
+    CHECK(azur::targets::IsGameExecutable(L"AzurPromilia.exe"));
+    CHECK(azur::targets::IsGameExecutable(L"azurpromiliajp.exe"));
+    CHECK(!azur::targets::IsGameExecutable(L"AzurPromilia.exe.bak"));
+    CHECK(azur::targets::IsGameExecutablePath(L"C:\\Games\\AZUPRO_JP\\AzurPromiliaJP.exe"));
+    CHECK(!azur::targets::IsGameExecutablePath(L"C:\\Games\\AZUPRO_JP\\other.exe"));
+}
 
 }  // namespace
 
@@ -345,9 +387,12 @@ int main() {
     TestInvalidRecords();
     TestEmptyBody();
     TestInboundStartupToken();
+    TestAccountPrivacy();
     TestCompressedRecordFailure();
     TestXorTableMatchesDocumentedHash();
     TestDecodePointStub();
+    TestLongPrologueStub();
+    TestRegionalProfiles();
 
     if (g_failures == 0) {
         std::printf("All decoded-record checks passed.\n");
@@ -356,6 +401,5 @@ int main() {
     std::printf("%d check(s) failed.\n", g_failures);
     return 1;
 }
-
 
 

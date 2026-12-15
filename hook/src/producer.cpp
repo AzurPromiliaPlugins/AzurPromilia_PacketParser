@@ -77,7 +77,9 @@ extern "C" void AzurObserveDecodedReceive(void* translator) {
         return;
     }
     std::vector<uint8_t> record;
-    if (!ReadStreamRecord(translator, targets::kReceiveStreamOffset, -1, record)) {
+    const targets::Profile* target = producer->Target();
+    if (target == nullptr ||
+        !ReadStreamRecord(translator, target->receive_stream_offset, -1, record)) {
         producer->ReportInputLoss();
         return;
     }
@@ -91,7 +93,9 @@ extern "C" void AzurObserveDecodedSend(void* translator, int32_t length) {
         return;
     }
     std::vector<uint8_t> record;
-    if (!ReadStreamRecord(translator, targets::kSendStreamOffset, length, record)) {
+    const targets::Profile* target = producer->Target();
+    if (target == nullptr ||
+        !ReadStreamRecord(translator, target->send_stream_offset, length, record)) {
         producer->ReportInputLoss();
         return;
     }
@@ -110,7 +114,7 @@ bool IsGameProcessHost() {
         if (separator != nullptr) {
             name = separator + 1;
         }
-        if (_wcsicmp(name, L"AzurPromilia.exe") == 0) {
+        if (targets::IsGameExecutable(name)) {
             return true;
         }
     }
@@ -247,7 +251,7 @@ void Producer::SetupThreadMain() {
     Log("GameAssembly.dll at %p", game_);
     if (!VerifyModuleHash()) {
         last_error_ = ERROR_INVALID_DATA;
-        Log("GameAssembly.dll hash does not match the audited build; hooks not installed");
+        Log("GameAssembly.dll does not match a supported regional build; hooks not installed");
         RequestStop();
         return;
     }
@@ -273,27 +277,34 @@ bool Producer::InstallHooks() {
         return false;
     }
 
-    auto* unpack = reinterpret_cast<uint8_t*>(game_) + targets::kUnpackPacketRva;
-    auto* serialize = reinterpret_cast<uint8_t*>(game_) + targets::kSerializeMessageRva;
-    if (std::memcmp(unpack, targets::kUnpackPacketPrologue,
-                    sizeof(targets::kUnpackPacketPrologue)) != 0 ||
-        std::memcmp(serialize, targets::kSerializeMessagePrologue,
-                    sizeof(targets::kSerializeMessagePrologue)) != 0) {
-        Log("Decode-point prologue does not match the audited build; no hooks installed");
+    const targets::Profile* target = target_.load(std::memory_order_acquire);
+    if (target == nullptr) {
+        Log("No regional target profile is selected; no hooks installed");
+        last_error_ = ERROR_INVALID_DATA;
+        return false;
+    }
+
+    auto* unpack = reinterpret_cast<uint8_t*>(game_) + target->unpack_packet_rva;
+    auto* serialize = reinterpret_cast<uint8_t*>(game_) + target->serialize_message_rva;
+    if (std::memcmp(unpack, target->unpack_packet_prologue,
+                    target->unpack_packet_prologue_size) != 0 ||
+        std::memcmp(serialize, target->serialize_message_prologue,
+                    target->serialize_message_prologue_size) != 0) {
+        Log("Decode-point prologue does not match the selected regional build; no hooks installed");
         last_error_ = ERROR_INVALID_DATA;
         return false;
     }
 
     g_stream_array = reinterpret_cast<StreamArrayFn>(
-        reinterpret_cast<uint8_t*>(game_) + targets::kStreamToArrayRva);
+        reinterpret_cast<uint8_t*>(game_) + target->stream_buffer_rva);
     g_stream_length = reinterpret_cast<StreamLengthFn>(
-        reinterpret_cast<uint8_t*>(game_) + targets::kStreamLengthRva);
+        reinterpret_cast<uint8_t*>(game_) + target->stream_length_rva);
 
     bool receive_ok = false;
     for (int attempt = 0; attempt < 4; ++attempt) {
         receive_ok = InstallInlineHook(
-            unpack_packet_hook_, unpack, targets::kUnpackPacketPrologue,
-            sizeof(targets::kUnpackPacketPrologue),
+            unpack_packet_hook_, unpack, target->unpack_packet_prologue,
+            target->unpack_packet_prologue_size,
             reinterpret_cast<void*>(&AzurUnPackPacketStub), &g_azur_unpack_continue);
         if (receive_ok) {
             break;
@@ -311,8 +322,8 @@ bool Producer::InstallHooks() {
     bool send_ok = false;
     for (int attempt = 0; attempt < 4; ++attempt) {
         send_ok = InstallInlineHook(
-            serialize_message_hook_, serialize, targets::kSerializeMessagePrologue,
-            sizeof(targets::kSerializeMessagePrologue),
+            serialize_message_hook_, serialize, target->serialize_message_prologue,
+            target->serialize_message_prologue_size,
             reinterpret_cast<void*>(&AzurSerializeMessageStub), &g_azur_serialize_continue);
         if (send_ok) {
             break;
@@ -337,7 +348,7 @@ bool Producer::InstallHooks() {
     }
 
     hooks_installed_ = true;
-    Log("Decode hooks installed: UnPackPacket=1 SerializeMessage=1");
+    Log("Decode hooks installed for %s: UnPackPacket=1 SerializeMessage=1", target->name);
     return true;
 }
 
@@ -378,11 +389,12 @@ bool Producer::VerifyModuleHash() {
         Log("Could not hash %s", ToUtf8(path).c_str());
         return false;
     }
-    const bool matches = _stricmp(hash.c_str(), targets::kGameAssemblySha256) == 0;
-    hash_verified_ = matches;
+    const targets::Profile* profile = targets::FindProfile(hash.c_str());
+    hash_verified_ = profile != nullptr;
+    target_.store(profile, std::memory_order_release);
     Log("GameAssembly.dll SHA-256 %s (%s)", hash.c_str(),
-        matches ? "matches the audited build" : "differs from the audited build");
-    return matches;
+        profile != nullptr ? profile->name : "matches no supported regional build");
+    return profile != nullptr;
 }
 
 void Producer::QueueDecodedRecord(Direction direction, const uint8_t* record, size_t length,
@@ -568,7 +580,6 @@ void Producer::FillStatus(HookStatus& status) {
 }
 
 }  // namespace azur
-
 
 
 

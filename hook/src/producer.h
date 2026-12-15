@@ -14,6 +14,7 @@
 #include "hook_engine.h"
 #include "pipe_server.h"
 #include "protocol.h"
+#include "targets.h"
 
 namespace azur {
 
@@ -49,6 +50,9 @@ public:
     void RequestStop();
     void FillStatus(HookStatus& status);
     void ReportInputLoss();
+    const targets::Profile* Target() const {
+        return target_.load(std::memory_order_acquire);
+    }
 
     // Called from the game threads through the decode-point hooks. Safe to call
     // after Stop.
@@ -80,6 +84,7 @@ private:
     std::atomic<bool> game_found_{false};
     std::atomic<bool> hooks_installed_{false};
     std::atomic<bool> hash_verified_{false};
+    std::atomic<const targets::Profile*> target_{nullptr};
     std::atomic<uint64_t> loss_generation_{0};
     std::atomic<uint64_t> loss_reported_{0};
     std::atomic<uint32_t> last_error_{0};

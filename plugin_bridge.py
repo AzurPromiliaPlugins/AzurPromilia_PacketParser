@@ -61,6 +61,7 @@ class PluginBoundary:
     def __init__(self, directory, *, live, emit, windows, message_ids, capture_all):
         self.directory = Path(directory)
         self.emit = emit
+        self.packet_log = None
         self.settings = dict(live=live, windows=windows, message_ids=sorted(message_ids or ()),
                              filter_ids=message_ids is not None, capture_all=capture_all, arguments=sys.argv[1:],
                              cwd=os.getcwd(), language=os.environ.get("AZUR_PROMILIA_LANGUAGE"))
@@ -73,6 +74,9 @@ class PluginBoundary:
         self.failure = None
         self.closed = False
         self.lock = RLock()
+
+    def worker_settings(self):
+        return dict(self.settings, packet_log=self.packet_log)
 
     def _start(self):
         self.failure = None
@@ -104,7 +108,7 @@ class PluginBoundary:
                 candidate.close()
         if self.channel is None:
             raise PluginError("Could not start a standard-user plugin worker. Check the plugin host's diagnostic output.")
-        self._call("init", self.settings)
+        self._call("init", self.worker_settings())
         if self.stream is not None:
             self._call("subscribe")
 

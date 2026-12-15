@@ -1,13 +1,14 @@
-// AzurCaptureInjector: waits for a new AzurPromilia.exe, maps AzurCapture.dll
-// into it without the Windows loader, and reports the attached process ID. It is
-// the only component that touches the target process; the parser then opens the
-// publisher pipe itself.
+// AzurCaptureInjector: waits for a new AzurPromilia.exe or AzurPromiliaJP.exe,
+// maps AzurCapture.dll into it without the Windows loader, and reports the
+// attached process ID. It is the only component that touches the target
+// process; the parser then opens the publisher pipe itself.
 #include <windows.h>
 #include <winternl.h>
 
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <cwchar>
 #include <filesystem>
 #include <iterator>
@@ -17,6 +18,7 @@
 
 #include "common.h"
 #include "manual_map.h"
+#include "targets.h"
 
 namespace {
 
@@ -152,12 +154,16 @@ bool QueryGameProcessIds(std::vector<uint32_t>& ids, DWORD& error) {
             reinterpret_cast<const SYSTEM_PROCESS_INFORMATION*>(buffer.data() + offset);
         const size_t name_length =
             static_cast<size_t>(process->ImageName.Length) / sizeof(wchar_t);
-        if (process->ImageName.Buffer != nullptr && name_length == 16 &&
-            _wcsnicmp(process->ImageName.Buffer, L"AzurPromilia.exe", name_length) == 0) {
-            const auto pid = static_cast<uint32_t>(
-                reinterpret_cast<uintptr_t>(process->UniqueProcessId));
-            if (pid != 0) {
-                ids.push_back(pid);
+        if (process->ImageName.Buffer != nullptr && name_length != 0 &&
+            process->ImageName.Length % sizeof(wchar_t) == 0 && name_length < 64) {
+            wchar_t name[64] = {};
+            std::memcpy(name, process->ImageName.Buffer, name_length * sizeof(wchar_t));
+            if (azur::targets::IsGameExecutable(name)) {
+                const auto pid = static_cast<uint32_t>(
+                    reinterpret_cast<uintptr_t>(process->UniqueProcessId));
+                if (pid != 0) {
+                    ids.push_back(pid);
+                }
             }
         }
         if (process->NextEntryOffset == 0) {
@@ -270,8 +276,7 @@ DWORD MapNewGame(const Options& options, uint32_t& attached_pid) {
             DWORD image_size = static_cast<DWORD>(std::size(image));
             const bool named = QueryFullProcessImageNameW(process, 0, image, &image_size) != FALSE;
             const std::wstring image_path = named ? std::wstring(image, image_size) : std::wstring();
-            if (!named || image_path.size() < 16 ||
-                _wcsicmp(image_path.c_str() + image_path.size() - 16, L"AzurPromilia.exe") != 0) {
+            if (!named || !azur::targets::IsGameExecutablePath(image_path.c_str())) {
                 CloseHandle(process);
                 rejected.insert(pid);
                 continue;

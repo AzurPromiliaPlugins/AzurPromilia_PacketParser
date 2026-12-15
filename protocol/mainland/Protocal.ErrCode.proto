@@ -3,6 +3,7 @@ syntax = "proto2";
 package Protocal.ErrCode;
 
 // Reconstructed from mainland contract export 591e8e68392fd0e4.
+// Korean-only additions are marked below.
 
 enum ErrCodeType {
   ErrCodeSucc = 0;
@@ -1501,6 +1502,13 @@ enum ErrCodeType {
   ErrCodeMircoRpcFailed = 55001;
   ErrCodeMircoRpcRspFailed = 55002;
   ErrCodeMatchNORecord = 55003;
+  // Korea-specific error codes.
+  ErrCodeNGSXBlocked = 57001;
+  ErrCodeNGSXDisconnected = 57002;
+  ErrCodeNGSXInternalError = 57003;
+  ErrCodeGameLawError = 57011;
+  ErrCodeGameLawLimit = 57012;
+  ErrCodeGameLawKick = 57013;
   ErrCodeDupEntry = 60001;
   ErrCodeEntryNotFound = 60002;
   ErrCodeMultiEntries = 60003;

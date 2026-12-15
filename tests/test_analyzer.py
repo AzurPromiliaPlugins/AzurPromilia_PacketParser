@@ -72,6 +72,198 @@ class AnalyzerTests(unittest.TestCase):
     def setUpClass(cls):
         cls.parser = PacketParser()
 
+    def test_korean_protocol_additions(self):
+        from google.protobuf import descriptor_pb2, descriptor_pool
+
+        schema = descriptor_pb2.FileDescriptorSet.FromString(
+            (PROJECT / "protocol" / "azur_promilia.pb").read_bytes())
+        pool = descriptor_pool.DescriptorPool()
+        for descriptor in schema.file:
+            pool.Add(descriptor)
+
+        enter = pool.FindMessageTypeByName("Protocal.Cs.CSEnterGame")
+        expected_enter = {
+            101: "nexon_member_sn", 102: "nexon_member_type", 103: "nexon_ngsx_lifetoken",
+            104: "nexon_npsn", 105: "nexon_session_id", 106: "nexon_account",
+            107: "nexon_ostype", 108: "nexon_countryname", 109: "nexon_nexonsntype",
+            110: "nexon_store", 111: "nexon_account_link", 112: "adid", 113: "idfv",
+            114: "country_code", 115: "market", 116: "marketId", 117: "nexon_uuid",
+            118: "client_ip", 119: "client_port",
+        }
+        for number, name in expected_enter.items():
+            field = enter.fields_by_number[number]
+            self.assertEqual(field.name, name)
+            expected_type = (descriptor_pb2.FieldDescriptorProto.TYPE_UINT32
+                             if number == 115 else descriptor_pb2.FieldDescriptorProto.TYPE_STRING)
+            self.assertEqual(field.type, expected_type)
+
+        for message_name, number, field_name, field_type in (
+                ("Protocal.Cs.SCEnterGame", 101, "nexon_gamelaw_ts",
+                 descriptor_pb2.FieldDescriptorProto.TYPE_UINT32),
+                ("Protocal.Cs.SCPlayerMallPaySuccessNtf", 101, "stamp_id",
+                 descriptor_pb2.FieldDescriptorProto.TYPE_STRING),
+                ("Protocal.Cs.SCPlayerNoMallPaySuccessNtf", 101, "stamp_id",
+                 descriptor_pb2.FieldDescriptorProto.TYPE_STRING),
+                ("Protocal.Cs.Task", 1001, "nx_complete",
+                 descriptor_pb2.FieldDescriptorProto.TYPE_BOOL)):
+            message = pool.FindMessageTypeByName(message_name)
+            field = message.fields_by_number[number]
+            self.assertEqual(field.name, field_name)
+            self.assertEqual(field.type, field_type)
+
+        game_law = pool.FindMessageTypeByName("Protocal.Cs.SCGameLawNtf")
+        self.assertEqual([(field.number, field.name) for field in game_law.fields],
+                         [(1, "gamelaw_ts"), (2, "minutes")])
+        for field in game_law.fields:
+            self.assertEqual(field.type, descriptor_pb2.FieldDescriptorProto.TYPE_UINT32)
+
+        errors = pool.FindEnumTypeByName("Protocal.ErrCode.ErrCodeType")
+        for number, name in ((57001, "ErrCodeNGSXBlocked"),
+                             (57002, "ErrCodeNGSXDisconnected"),
+                             (57003, "ErrCodeNGSXInternalError"),
+                             (57011, "ErrCodeGameLawError"),
+                             (57012, "ErrCodeGameLawLimit"),
+                             (57013, "ErrCodeGameLawKick")):
+            self.assertEqual(errors.values_by_number[number].name, name)
+        identifiers = pool.FindEnumTypeByName("Protocal.ProtoID.CSProtoIDType")
+        self.assertEqual(identifiers.values_by_number[17000].name, "SCProtoGameLawNtf")
+        self.assertEqual(self.parser.message_class(2, 17000).DESCRIPTOR.full_name,
+                         "Protocal.Cs.SCGameLawNtf")
+        self.assertIsNone(self.parser.message_class(1, 17000))
+        packet = self.parser.message_class(2, 17000).FromString(bytes.fromhex("0807101e"))
+        self.assertEqual((packet.gamelaw_ts, packet.minutes), (7, 30))
+
+
+    def test_account_packet_policy_matches_publisher(self):
+        import re
+        native = (PROJECT / "hook/src/protocol.cpp").read_text(encoding="utf-8")
+        ids = re.search(r"kAccountPacketIds\[\] = \{([^}]+)\}", native)[1]
+        self.assertEqual({int(x) for x in ids.split(",") if x.strip()}, hook_source.ACCOUNT_PACKET_IDS)
+        self.assertTrue({1001, 1002, 5001, 5013, 5014, 5024, 5025} <= hook_source.ACCOUNT_PACKET_IDS)
+        self.assertTrue(hook_source.ACCOUNT_PACKET_IDS.isdisjoint({5008, 9103, 9853, 17000, 18036}))
+
+    def test_account_records_never_reach_output_or_diagnostic(self):
+        frames = [record(1, 503, PING_7)]
+        for message_id in sorted(hook_source.ACCOUNT_PACKET_IDS):
+            for direction in (1, 2):
+                frames.append(record(len(frames) + 1, message_id, b"private", direction=direction))
+        frames.append(record(len(frames) + 1, 503, PING_9))
+        expected = [record(1, 503, PING_7), record(2, 503, PING_9)]
+        stream = BytesIO()
+        for frame in frames:
+            write_capture_frame(stream, frame)
+        stream.seek(0)
+        self.assertEqual(list(replay_frames(stream)), expected)
+        self.assertEqual(list(islice(HookStream(FakePipe(stream.getvalue())).frames(), 2)), expected)
+        selected = hook_source.ACCOUNT_PACKET_IDS | {503}
+        log = StringIO()
+        events = list(packet_events(frames, self.parser, selected, packet_log=log))
+        self.assertEqual([e["sequence"] for e in events], [1, 2])
+        self.assertEqual([json.loads(line)["message_id"] for line in log.getvalue().splitlines()], [503, 503])
+        with TemporaryDirectory() as tmp:
+            diagnostic = DiagnosticCapture(Path(tmp))
+            try:
+                diagnostic.set_enabled(True, Mock())
+                path = Path(diagnostic.path)
+                self.assertEqual(list(packet_events(frames, self.parser, selected, diagnostic=diagnostic)), events)
+            finally:
+                diagnostic.close()
+            self.assertNotIn(b"private", path.read_bytes())
+            with path.open("rb") as capture:
+                self.assertEqual(list(replay_frames(capture)), expected)
+
+    def test_filtered_packets_keep_real_gaps(self):
+        frames = [record(1, 5001, b"private"), record(4, 5014, b"private", dropped=2),
+                  record(4, 0, b"", direction=0, kind=INPUT_LOSS), record(5, 503, PING_7)]
+        events = list(packet_events(frames, self.parser))
+        self.assertEqual([e["kind"] for e in events], ["capture_gap", "capture_error", "packet"])
+        self.assertEqual(events[0]["dropped"], 2)
+        self.assertEqual(events[-1]["sequence"], 3)
+
+    def test_player_sync_keeps_player_but_strips_account_from_serialized_bytes(self):
+        player = self.parser.message_class(2, 5008)()
+        player.basic_info.id = 42
+        player.basic_info.name = b"player"
+        player.basic_info.account = b"private"
+        player.basic_info.platform_account_id = "private"
+        player.basic_info.platform_online_id = "private"
+        world = self.parser.message_class(2, 9103)()
+        world.map_info.players.add(player_id=42, platform_account_id="private")
+        world.map_info.players.add(player_id=43, platform_online_id="private")
+        frames = [record(1, 5008, player.SerializeToString()), record(2, 9103, world.SerializeToString())]
+        log = StringIO()
+        events = list(packet_events(frames, self.parser, packet_log=log))
+        self.assertEqual(events[0]["fields"]["basic_info"], {"id": 42, "name": b64encode(b"player").decode()})
+        self.assertEqual(events[1]["fields"]["map_info"]["players"], [{"player_id": 42}, {"player_id": 43}])
+        for entry in log.getvalue().splitlines():
+            self.assertNotIn(b"private", b64decode(json.loads(entry)["body_base64"]))
+        with TemporaryDirectory() as folder:
+            capture = DiagnosticCapture(Path(folder))
+            try:
+                capture.set_enabled(True, Mock())
+                path = Path(capture.path)
+                self.assertFalse(list(packet_events(frames, self.parser, {503}, diagnostic=capture)))
+            finally:
+                capture.close()
+            self.assertNotIn(b"private", path.read_bytes())
+            with path.open("rb") as stream:
+                self.assertEqual(list(packet_events(replay_frames(stream), self.parser)), events)
+
+    def test_malformed_player_record_never_falls_back_to_raw_bytes(self):
+        player = self.parser.message_class(2, 5008)()
+        player.basic_info.account = b"private"
+        frames = [record(1, 5008, player.SerializeToString() + b"\x80"), record(2, 503, PING_7)]
+        log = StringIO()
+        events = list(packet_events(frames, self.parser, packet_log=log))
+        self.assertEqual(events[0], {"kind": "capture_gap", "sequence": 1, "dropped": 1})
+        self.assertEqual(events[1]["message_id"], 503)
+        self.assertNotIn("body_base64", json.loads(log.getvalue().splitlines()[0]))
+        with TemporaryDirectory() as folder:
+            capture = DiagnosticCapture(Path(folder))
+            try:
+                capture.set_enabled(True, Mock())
+                path = Path(capture.path)
+                self.assertEqual(list(packet_events(frames, self.parser, diagnostic=capture)), events)
+            finally:
+                capture.close()
+            self.assertNotIn(b"private", path.read_bytes())
+            with path.open("rb") as stream:
+                self.assertEqual(list(packet_events(replay_frames(stream), self.parser)), events)
+
+    def test_legacy_variant_marker_keeps_route_untyped(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder)
+            (path / "azur_promilia.pb").write_bytes((PROJECT / "protocol/azur_promilia.pb").read_bytes())
+            (path / "message-id-map.csv").write_text(
+                "id,direction,payload_type,payload_variants\n"
+                "11046,client_to_server,Protocal.Cs.MapViewPlayerInfoList,other\n")
+            self.assertIsNone(PacketParser(path).message_class(1, 11046))
+
+    def test_ambiguous_player_record_has_no_account_data(self):
+        info = self.parser.message_class(2, 11046)()
+        info.players.add().player_info.platform_account_id = "private"
+        log = StringIO()
+        event, = packet_events([record(1, 11046, info.SerializeToString(), direction=1)],
+                               self.parser, packet_log=log)
+        self.assertEqual(event["kind"], "untyped_packet")
+        self.assertNotIn(b"private", b64decode(json.loads(log.getvalue())["body_base64"]))
+
+    def test_worker_receives_current_log_and_clears_stale_log(self):
+        from plugin_bridge import PluginBoundary
+        import plugin_worker
+        with TemporaryDirectory() as tmp, patch.dict(os.environ, {"AZUR_PACKET_LOG": "stale"}):
+            log = str(Path(tmp) / "current.jsonl")
+            for expected in (log, None):
+                manager = PluginBoundary(PROJECT, live=True, emit=Mock(), windows=False,
+                                         message_ids=None, capture_all=False)
+                manager.packet_log = expected
+                initial = manager.worker_settings()
+                requests = [{"op": "init", "value": initial}, {"op": "close"}]
+                with patch.object(plugin_worker, "receive", side_effect=requests), \
+                        patch.object(plugin_worker, "send"):
+                    plugin_worker.run(None)
+                self.assertEqual(os.environ.get("AZUR_PACKET_LOG"), expected)
+
     def test_source_launcher_opens_the_combined_executable(self):
         with patch.dict(os.environ, {"AZUR_PACKET_PARSER_HOST": ""}), patch("analyze_capture.subprocess.Popen") as launch:
             open_window()
@@ -400,7 +592,7 @@ class AnalyzerTests(unittest.TestCase):
                 yield record(46, 503, PING_7)
 
             log = StringIO()
-            events = list(packet_events(capture.record(frames()), self.parser,
+            events = list(packet_events(frames(), self.parser,
                                         accepts_route=accepts, packet_log=log, diagnostic=capture))
             self.assertEqual([e["sequence"] for e in events], [40, 41, 43, 44, 45, 46])
             self.assertEqual([json.loads(line)["sequence"] for line in log.getvalue().splitlines()], [40, 44, 46])

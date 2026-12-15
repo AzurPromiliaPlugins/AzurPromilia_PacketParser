@@ -8,6 +8,7 @@ import subprocess
 import sys
 from base64 import b64encode
 from contextlib import closing, contextmanager, nullcontext
+from dataclasses import replace
 from datetime import datetime
 from functools import partial
 from pathlib import Path
@@ -300,11 +301,6 @@ class DiagnosticCapture:
             except OSError as error:
                 raise PacketLogError(f"Could not write diagnostic capture: {error}") from error
 
-    def record(self, frames):
-        for frame in frames:
-            self.write(frame)
-            yield frame
-
     def close(self):
         with self._lock:
             self._closed = True
@@ -316,9 +312,21 @@ class DiagnosticCapture:
 def packet_events(source, parser, message_ids=None, stop=None, *, packet_log=None, accepts_route=None,
                   diagnostic=None):
     frames = source.frames(stop) if hasattr(source, "frames") else source
-    for frame in frames:
+    for frame in hook_source.public_frames(frames):
         if stop is not None and stop.is_set():
             return
+        message = None
+        if frame.kind == RECORD:
+            try:
+                body, message = parser.sanitize(frame)
+            except DecodeError:
+                # Never fall back to raw bytes when a mixed account record is malformed.
+                frame = Frame(HEARTBEAT, frame.sequence, frame.dropped + 1, 0, 0, 0, b"")
+            else:
+                if body is not frame.body:
+                    frame = replace(frame, body=body)
+        if diagnostic is not None:
+            diagnostic.write(frame)
         log = None if diagnostic is not None and diagnostic.path else packet_log
         if frame.kind == INPUT_LOSS:
             event = {
@@ -344,7 +352,8 @@ def packet_events(source, parser, message_ids=None, stop=None, *, packet_log=Non
             "message_id": frame.message_id,
         }
         try:
-            message = parser.parse(frame)
+            if message is None:
+                message = parser.parse(frame)
         except DecodeError as error:
             event = {"kind": "packet_error", **metadata, "error": str(error)}
         else:
@@ -376,9 +385,8 @@ def source_events(args, message_ids, stop, manager, *, packet_log=None, capture=
         with hook_source.open_hook(args.game_pid or 0, args.dll,
                                    args.watch_timeout * 1000, stop) as stream, manager.subscribe(stream) as accepts:
             print("Connected to the capture publisher; waiting for packets.", file=sys.stderr, flush=True)
-            source = stream if capture is None else capture.record(stream.frames(stop))
-            yield from packet_events(source, parser, message_ids, stop, packet_log=packet_log, accepts_route=accepts,
-                                     diagnostic=capture if packet_log is not None else None)
+            yield from packet_events(stream, parser, message_ids, stop, packet_log=packet_log,
+                                     accepts_route=accepts, diagnostic=capture)
     except (OSError, ValueError) as error:
         if stop is not None and stop.is_set() and getattr(error, "errno", None) == hook_source.ERROR_CANCELLED:
             return
@@ -520,7 +528,7 @@ def main():
     log_destination.add_argument("--packet-log-dir", type=Path, metavar="DIRECTORY",
                                  help="Create a uniquely named packet log in this directory")
     log_destination.add_argument("--diagnostic-capture-dir", type=Path, metavar="DIRECTORY",
-                                 help="Record all live packets to a binary replay file in this directory")
+                                 help="Record non-account live packets to a binary replay file in this directory")
     cli.add_argument("--protocol-dir", type=Path, help="Descriptor and directional message map directory")
     cli.add_argument("--plugin", action="append", default=[],
                      help="Load an installed plugin name or DLL path, repeatable")
@@ -564,10 +572,13 @@ def main():
             sys.stdout.reconfigure(encoding="utf-8")
             sys.stderr.reconfigure(encoding="utf-8")
         dispatching = True
-        for plugin in args.plugin:
-            manager.load(plugin)
         with (open_packet_log(args.packet_log, packet_directory) as packet_log,
               closing(DiagnosticCapture(diagnostic_directory)) as capture):
+            if packet_log is not None:
+                # A plugin loaded after capture started rebuilds its state from this file.
+                manager.packet_log = str(Path(packet_log.name).resolve())
+            for plugin in args.plugin:
+                manager.load(plugin)
             if args.diagnostic_capture_dir is not None:
                 capture.set_enabled(True, manager)
             if packet_directory is not None or capture.path:

@@ -1,5 +1,5 @@
 
-êù
+˜£
 mainland/Protocal.Cs.protoProtocal.Cs"~
 AIOwnerInfo8
 infos (2".Protocal.Cs.AIOwnerInfo.OwnerInfoRinfos5
@@ -1234,8 +1234,7 @@ creator_id (R	creatorId
 point_id (RpointId"/
 CSEnterEntrust
 
-entrust_id (R	entrustId"ƒ
-
+entrust_id (R	entrustId"‡
 CSEnterGame
 open_id (	RopenId
 token (	Rtoken!
@@ -1288,7 +1287,30 @@ session_id! (	R	sessionId'
 platform_online_id' (	RplatformOnlineId#
 platform_type( (RplatformType%
 crypto_version) (RcryptoVersion*
-client_public_key+ (RclientPublicKey",
+client_public_key+ (RclientPublicKey&
+nexon_member_sne (	RnexonMemberSn*
+nexon_member_typef (	RnexonMemberType0
+nexon_ngsx_lifetokeng (	RnexonNgsxLifetoken
+
+nexon_npsnh (	R	nexonNpsn(
+nexon_session_idi (	RnexonSessionId#
+nexon_accountj (	RnexonAccount!
+nexon_ostypek (	RnexonOstype+
+nexon_countrynamel (	RnexonCountryname+
+nexon_nexonsntypem (	RnexonNexonsntype
+nexon_storen (	R
+nexonStore,
+nexon_account_linko (	RnexonAccountLink
+adidp (	Radid
+idfvq (	Ridfv!
+country_coder (	RcountryCode
+markets (Rmarket
+marketIdt (	RmarketId
+
+nexon_uuidu (	R	nexonUuid
+	client_ipv (	RclientIp
+client_portw (	R
+clientPort",
 CSEnterHome
 
 creator_id (R	creatorId"1
@@ -6428,7 +6450,7 @@ creator_id (R	creatorId
 force_flush_agent (RforceFlushAgent6
 reason (2.Protocal.Cs.ElementSyncReasonRreason"%
 SCEnhanceOrnament
-suc (Rsuc"¶
+suc (Rsuc"–
 SCEnterGame+
 data (2.Protocal.Cs.PlayerDataRdata
 	reconnect (R	reconnect
@@ -6444,7 +6466,8 @@ creator_id (R	creatorId
 line_id (RlineId
 	server_id (	RserverId
 node_id (	RnodeId$
-global_zone_id (RglobalZoneId"Ω
+global_zone_id (RglobalZoneId(
+nexon_gamelaw_tse (RnexonGamelawTs"Ω
 SCEnterGameCallbackStart
 	reconnect (R	reconnect
 	player_id (RplayerId$
@@ -6573,7 +6596,11 @@ nextCursor
 has_more (RhasMore"x
 SCGachaRewardRsp.
 rewards (2.Protocal.Cs.RewardsRrewards4
-	gachaPool (2.Protocal.Cs.GachaPoolR	gachaPool"ö
+	gachaPool (2.Protocal.Cs.GachaPoolR	gachaPool"G
+SCGameLawNtf
+
+gamelaw_ts (R	gamelawTs
+minutes (Rminutes"ö
 SCGetAllBuildRewardReq0
 base (2.Protocal.Cs.BuildRewardBaseRbase
 home_exp (RhomeExp3
@@ -7067,7 +7094,7 @@ payGoodsIdB
 first_recharge_bonus (RfirstRechargeBonus%
 recharge_bonus (RrechargeBonus.
 rewards (2.Protocal.Cs.RewardsRrewards.
-first_recharge_time	 (RfirstRechargeTime"Ì
+first_recharge_time	 (RfirstRechargeTime"à
 SCPlayerMallPaySuccessNtf
 pay_shop_id (R	payShopId 
 pay_goods_id (R
@@ -7077,16 +7104,18 @@ payRewards
 is_oversold (R
 isOversold
 order_id (RorderId
-	send_type (RsendType"O
+	send_type (RsendType
+stamp_ide (	RstampId"O
 SCPlayerMonthlyCardSuccessNtf.
-rewards (2.Protocal.Cs.RewardsRrewards"ﬂ
+rewards (2.Protocal.Cs.RewardsRrewards"˙
 SCPlayerNoMallPaySuccessNtf&
 purchase_sdk_id (RpurchaseSdkId
 is_oversold (R
 isOversold?
 oversold_rewards (2.Protocal.Cs.RewardsRoversoldRewards
 order_id (RorderId
-	send_type (RsendType"∏
+	send_type (RsendType
+stamp_ide (	RstampId"∏
 SCPlayerSocialEmoticonsSync2
 infos (2.Protocal.Cs.SocialEmoticonsRinfos;
 social_wheel (2.Protocal.Cs.SocialWheelRsocialWheel(
@@ -7932,7 +7961,7 @@ trainDatas"S
 op_time (RopTime"l
 SyncStackEffect
 	source_id (RsourceId<
-stackEffects (2.Protocal.Cs.StackEffectRstackEffects"√
+stackEffects (2.Protocal.Cs.StackEffectRstackEffects"Â
 Task
 task_id (RtaskId+
 nodes (2.Protocal.Cs.TaskNodeRnodes!
@@ -7945,7 +7974,9 @@ start_time (R	startTime#
 extern_params	 (RexternParams
 
 final_time
- (R	finalTime"]
+ (R	finalTime 
+nx_completeÈ (R
+nxComplete"]
 TaskClientParam
 task_id (RtaskId
 node_id (RnodeId
@@ -10847,8 +10878,8 @@ ServerType
 
 
 SvrTypeMax
-íˇ
-mainland/Protocal.ErrCode.protoProtocal.ErrCode*€˛
+ªÄ
+mainland/Protocal.ErrCode.protoProtocal.ErrCode*ÑÄ
 ErrCodeType
 ErrCodeSucc 
 ErrcodeLGUnkonwChanneld
@@ -12346,7 +12377,13 @@ $ErrCodeMallNoMallCheckFuncRegisteredû‰
 ErrCodeMassKiboNoPositionÊÏ
 ErrCodeMircoRpcFailedŸ≠
 ErrCodeMircoRpcRspFailed⁄≠
-ErrCodeMatchNORecord€≠
+ErrCodeMatchNORecord€≠
+ErrCodeNGSXBlocked©Ω
+ErrCodeNGSXDisconnected™Ω
+ErrCodeNGSXInternalError´Ω
+ErrCodeGameLawError≥Ω
+ErrCodeGameLawLimit¥Ω
+ErrCodeGameLawKickµΩ
 ErrCodeDupEntry·‘
 ErrCodeEntryNotFound‚‘
 ErrCodeMultiEntries„‘
@@ -12367,8 +12404,8 @@ $ErrCodeMallNoMallCheckFuncRegisteredû‰
 SAVE_SPLIT
 
 SAVE_BYTES
-œ˚
-mainland/Protocal.ProtoID.protoProtocal.ProtoID*ò˚
+Ë˚
+mainland/Protocal.ProtoID.protoProtocal.ProtoID*±˚
 CSProtoIDType
 CSProtoLoginÈ
 CSProtoLogoutÍ
@@ -13343,7 +13380,8 @@ $CSProtoTeamV2StartChangeTargetNotify¿\"
 CSProtoKiboStarLinkSoulUpdateà]
 CSProtoKiboTrainâ] 
 CSProtoKiboCatchProbabilityä])
-$CSProtoHomeCollectBuildSwitchProductõ]
+$CSProtoHomeCollectBuildSwitchProductõ]
+SCProtoGameLawNtfËÑ
 SCProtoBattlePassSync–å%
 CSProtoBattlePassGetLevelReward—å$
 CSProtoBattlePassGetTaskReward“å'

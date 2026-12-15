@@ -1392,6 +1392,7 @@ id,direction,protocol_symbol,payload_type,mapping_status,payload_variants
 11922,server_to_client,CSProtoGetRankListNtf,Protocal.Cs.GetRankListRsp,registered_inbound,
 11931,client_to_server,CSProtoHomeCollectBuildSwitchProduct,Protocal.Cs.CSCollectSwitchProduct,chained_request_type,
 11931,server_to_client,CSProtoHomeCollectBuildSwitchProduct,Protocal.Cs.ProtoNullRsp,registered_inbound,
+17000,server_to_client,SCProtoGameLawNtf,Protocal.Cs.SCGameLawNtf,registered_inbound,
 18000,server_to_client,SCProtoBattlePassSync,Protocal.Cs.SCBattlePassSync,registered_inbound,
 18001,client_to_server,CSProtoBattlePassGetLevelReward,Protocal.Cs.CSBattlePassGetLevelReward,token_request_type,
 18001,server_to_client,CSProtoBattlePassGetLevelReward,Protocal.Cs.Rewards,registered_inbound,

@@ -3,6 +3,7 @@ syntax = "proto2";
 package Protocal.ProtoID;
 
 // Reconstructed from mainland contract export 591e8e68392fd0e4.
+// Korean-only additions are marked below.
 
 enum CSProtoIDType {
   CSProtoLogin = 1001;
@@ -979,6 +980,8 @@ enum CSProtoIDType {
   CSProtoKiboTrain = 11913;
   CSProtoKiboCatchProbability = 11914;
   CSProtoHomeCollectBuildSwitchProduct = 11931;
+  // Korea-specific.
+  SCProtoGameLawNtf = 17000;
   SCProtoBattlePassSync = 18000;
   CSProtoBattlePassGetLevelReward = 18001;
   CSProtoBattlePassGetTaskReward = 18002;

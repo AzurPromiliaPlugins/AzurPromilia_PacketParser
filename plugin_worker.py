@@ -35,6 +35,11 @@ def run(channel):
     os.chdir(settings["cwd"])
     if settings["language"] is not None:
         os.environ["AZUR_PROMILIA_LANGUAGE"] = settings["language"]
+    # The standard-user worker starts with a fresh desktop environment.
+    if settings.get("packet_log"):
+        os.environ["AZUR_PACKET_LOG"] = settings["packet_log"]
+    else:
+        os.environ.pop("AZUR_PACKET_LOG", None)
     sys.argv[1:] = settings["arguments"]
     manager = PluginManager(distribution_directory(), live=settings["live"], windows=settings["windows"],
                             capture_all=settings["capture_all"], report_loads=False,

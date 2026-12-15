@@ -4,13 +4,17 @@
 
 [![总下载量](https://img.shields.io/github/downloads/AzurPromiliaPlugins/AzurPromilia_PacketParser/total.svg)](https://github.com/AzurPromiliaPlugins/AzurPromilia_PacketParser/releases)
 
-面向《蓝色星原：旅谣》国服客户端的 Windows x64 插件平台。平台从实时采集或已保存的回放中读取网络封包，并将解码后的数据提供给插件。插件通过统一的 SDK 声明需要接收的消息。
+《蓝色星原：旅谣》Windows x64 插件平台从实时采集或已保存的回放中读取网络封包，并将解码后的数据提供给插件。插件通过统一的 SDK 声明需要接收的消息。
 
 | 发布仓库 | Windows 文件 |
 | --- | --- |
 | [插件平台](docs/packet-parser.md) | `AzurPromilia_PacketParser.exe` |
 | [伤害统计](https://github.com/AzurPromiliaPlugins/AzurPromilia_Damage_Plugin) | `AzurPromilia_Damage_Plugin.dll` |
 | [雷达](https://github.com/AzurPromiliaPlugins/AzurPromilia_Radar_Plugin) | `AzurPromilia_Radar_Plugin.dll` |
+
+## 客户端支持情况
+
+平台支持国服客户端。对**台港澳服、日服和韩服**的支持仍处于**实验阶段**，这些客户端的部分封包可能无法采集或解析有误。
 
 ## 插件权限管理
 
@@ -38,7 +42,7 @@
 
 勾选所需插件。**打开回放…** 可以读取已保存的 `.capture` 文件，无需提权。点击 **开始** 进行实时采集时，Windows 会请求管理员权限。确认后，提权后的解析器会在同一目录中沿用当前选择并启动发布器。取消授权会保留原窗口，采集不会开始。若解析器已有管理员权限，则直接开始采集。点击 **停止** 结束本次采集。
 
-**先开始实时采集，再启动游戏。** 如果游戏已在运行，请先退出游戏。将 **游戏 PID** 留空，点击 **开始**，然后按需确认 Windows 提权提示。看到解析器显示 **正在等待 AzurPromilia.exe…** 后，再启动《蓝色星原：旅谣》。
+**先开始实时采集，再启动游戏。** 如果游戏已在运行，请先退出游戏。将 **游戏 PID** 留空，点击 **开始**，然后按需确认 Windows 提权提示。看到解析器显示 **正在等待《蓝色星原：旅谣》…** 后，再启动《蓝色星原：旅谣》。
 
 在安装目录中打开普通用户的 PowerShell，即可运行以下回放命令。交互式实时采集命令会请求提权，并在新的管理员控制台中运行。如果脚本需要重定向输入或输出，请从管理员终端启动解析器，以保留这些数据流。
 
@@ -51,7 +55,7 @@
 
 可重复指定 `--plugin` 来同时启用多个插件。伤害统计默认在控制台输出摘要，添加 `--plugin-windows` 可打开它的悬浮窗。雷达默认打开窗口。回放结束后，插件窗口会保留，直到手动关闭。
 
-封包日志可按需开启。将 **封包日志文件夹** 设为私有且可写的目录。完整封包内容和解码后的字段可能包含账号或会话信息。在本地开发工作区可使用 `LocalArtifacts/diagnostics/packets/`。[封包诊断文档（英文）](docs/packet-parser.md#packet-diagnostics)
+封包日志可按需开启。将 **封包日志文件夹** 设为私有且可写的目录。登录、会话密钥和账号专用封包会被排除。游戏封包仍含玩家信息，请妥善保管日志和旧录像。在本地开发工作区可使用 `LocalArtifacts/diagnostics/packets/`。[封包诊断文档（英文）](docs/packet-parser.md#packet-diagnostics)
 
 ## 构建
 
@@ -65,7 +69,7 @@ python -B .\release\package.py
 
 第一条命令将解析器构建到 `dist/`。第二条命令构建 `hook/` 中的采集组件和注入辅助程序，将 `AzurCapture.dll` 和 `AzurCaptureInjector.exe` 输出到 `dist/`，并运行原生离线检查；省略 `-Test` 可只构建，使用 `-DistributionDirectory` 可将产物安装到其他目录的解析器旁。第三条命令按发布清单生成 Windows ZIP、对应的源码 ZIP 和校验文件，输出到 `dist/releases/<version>/`；Windows ZIP 包含编译好的采集组件，源码 ZIP 包含其构建脚本和源码。可从 Git 工作区或同版本的源码 ZIP 构建。插件分别在各自的仓库中构建和打包。组件说明见 [hook/README.md](hook/README.md)。
 
-构建产物包含 `protocol/` 中已编译的描述符和按收发方向区分的消息映射。插件开发者可用映射查找消息 ID 和对应的负载类型，再查阅同目录下的国服协议定义。[消息映射](protocol/message-id-map.csv) · [协议入口](protocol/azur_promilia.proto)
+构建产物包含 `protocol/` 中已编译的描述符和按收发方向区分的消息映射。插件开发者可用映射查找消息 ID 和对应的负载类型，再查阅同目录下的共享协议定义。[消息映射](protocol/message-id-map.csv) · [协议入口](protocol/azur_promilia.proto)
 
 ## 测试
 

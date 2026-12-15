@@ -203,7 +203,7 @@ internal sealed class ParserWindow : Form
         SetButton(choosePacketLogFolder, LocalText.Text("Choose folder…"), ChoosePacketLogFolder);
         SetButton(clearPacketLogFolder, LocalText.Text("Clear"), delegate { SetPacketLogFolder(""); });
         diagnosticCapture.Name = "diagnosticCapture";
-        diagnosticCapture.Text = LocalText.Text("Diagnostic capture (all packets)");
+        diagnosticCapture.Text = LocalText.Text("Diagnostic capture");
         diagnosticCapture.AutoSize = true;
         diagnosticCapture.Anchor = AnchorStyles.Left;
         diagnosticCapture.CheckedChanged += DiagnosticCaptureChanged;
@@ -475,7 +475,7 @@ internal sealed class ParserWindow : Form
             packetLogFile.Visible = false;
             packetLogFile.ToolTipText = "";
             status.Text = replayPath != null ? LocalText.Text("Reading replay…")
-                : pid == 0 ? LocalText.Text("Waiting for AzurPromilia.exe…") : LocalText.Text("Attaching to AzurPromilia…");
+                : pid == 0 ? LocalText.Text("Waiting for Azur Promilia…") : LocalText.Text("Attaching to AzurPromilia…");
             captureStartup = replayPath == null ? CaptureStartup.AwaitingConnection : CaptureStartup.None;
         }
         catch (Exception error)

@@ -11,16 +11,17 @@ struct InlineHook {
     void* target = nullptr;
     void* trampoline = nullptr;
     void* relay = nullptr;
-    uint8_t original[8] = {};
+    uint8_t original[16] = {};
     size_t copied = 0;
     bool installed = false;
 };
 
-// Installs a five-byte E9 detour at the target. The first instruction at the
-// target must be exactly five bytes long; that instruction is copied to a
-// trampoline allocated within +-2 GiB of the target, followed by a jump back to
-// target + 5. continue_slot receives the trampoline address before the detour
-// becomes reachable.
+// Installs an E9 detour over the target's first expected_size bytes. Those
+// bytes must cover whole instructions (at least one instruction, at least five
+// bytes) and are copied to a trampoline within +-2 GiB of the target, followed
+// by a jump back to target + expected_size. The remaining detour bytes after
+// the E9+rel32 are NOPs. continue_slot receives the trampoline address before
+// the detour becomes reachable.
 bool InstallInlineHook(InlineHook& hook, void* target, const uint8_t* expected,
                        size_t expected_size, void* replacement, void** continue_slot);
 

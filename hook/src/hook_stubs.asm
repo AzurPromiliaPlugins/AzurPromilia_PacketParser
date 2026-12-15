@@ -1,8 +1,9 @@
 ; Decode-point detour stubs.
 ;
-; The hooks replace the first five bytes of each target with a jump to these
-; stubs. Each stub calls the displaced prologue through the trampoline and
-; invokes the C observer with a normal, 16-byte aligned Microsoft x64 frame.
+; The hooks replace the displaced entry prologue of each target (whole
+; instructions covering at least five bytes) with a jump to these stubs. Each
+; stub calls the displaced prologue through the trampoline and invokes the C
+; observer with a normal, 16-byte aligned Microsoft x64 frame.
 ;
 ; The FRAME/allocstack directives emit unwind data, so an exception thrown by
 ; the game while the original function runs still unwinds through the stub to

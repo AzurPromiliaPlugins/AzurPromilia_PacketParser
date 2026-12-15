@@ -1,16 +1,18 @@
 # AzurCapture producer
 
-`AzurCapture.dll` is the in-process packet producer for the mainland PC build of
-Azur Promilia. It hooks the game's **already-decoded** packet entry points and
-serves decoded Protobuf bodies to `AzurPromilia_PacketParser.exe`. No session traffic key
-is copied and no socket traffic is decrypted by the DLL.
+`AzurCapture.dll` is the in-process packet producer for the mainland, Taiwan,
+Japan and Korea PC builds of Azur Promilia. It hooks the game's **already-decoded**
+packet entry points and serves decoded Protobuf bodies to
+`AzurPromilia_PacketParser.exe`. No session traffic key is copied and no socket
+traffic is decrypted by the DLL.
 
 The parser never loads this DLL, and neither does the game. `AzurCaptureInjector.exe`
-waits for a new `AzurPromilia.exe`, captures the process handle immediately, and
-maps the provider image with its own PE loader, the same division of work as
-Cabbird's launcher. The target gets no Windows loader module: the mapper applies
-relocations, a remote bootstrap resolves imports and registers the exception
-table, and only then does the image entry point and `AzurPromiliaHookStart` run.
+waits for a new `AzurPromilia.exe` or `AzurPromiliaJP.exe`, captures the process
+handle immediately, and maps the provider image with its own PE loader, the same
+division of work as Cabbird's launcher. The target gets no Windows loader module:
+the mapper applies relocations, a remote bootstrap resolves imports and registers
+the exception table, and only then does the image entry point and
+`AzurPromiliaHookStart` run.
 The injector reports `pid=<game pid>` only after both decode hooks are installed
 and the publisher pipe is listening; a rejected build returns
 `status=<Win32 code>` instead. The parser opens the publisher pipe itself. The
@@ -38,22 +40,36 @@ loader list and reopens denied handles for a short window before failing.
 
 ## Hooks
 
-The installed `GameAssembly.dll` is pinned by SHA-256. Two five-byte detours are
-used:
+The installed `GameAssembly.dll` is matched by its full SHA-256 against the
+regional profiles in `src/targets.h`. Each profile pins the translator RVAs and
+entry prologues for that build:
 
-| Target | RVA | Why |
-| --- | ---: | --- |
-| `Translator.UnPackPacket(INetMsg, MessageFlag)` | `0x0501A1C0` | Inbound body was already decrypted and decompressed by `UnPackHeader` |
-| `Translator.SerializeMessage(NetMsgData, bool, …)` | `0x05018E30` | Outbound record is serialized and still unsealed |
+| Profile | Executable | Build | `UnPackPacket` RVA | `SerializeMessage` RVA | `GetBuffer` RVA | `Length` RVA |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| mainland | `AzurPromilia.exe` | 1.0.0.30 | `0x0501A1C0` | `0x05018E30` | `0x05943840` | `0x05944380` |
+| taiwan | `AzurPromilia.exe` | 1.0.0.2646520 | `0x050B9EF0` | `0x050B8BB0` | `0x0593E1B0` | `0x0593ECF0` |
+| japan | `AzurPromiliaJP.exe` | 1.0.2 | `0x050CB910` | `0x050CA5D0` | `0x0594FC60` | `0x059507A0` |
+| korea | `AzurPromilia.exe` | 1.0 | `0x0567AA70` | `0x05679660` | `0x060591E0` | `0x06058D60` |
 
-The first instruction at each entry is exactly five bytes. A trampoline is
-allocated within ±2 GiB, and `src/hook_stubs.asm` uses `PROC FRAME` stubs so game
-exceptions unwind correctly. The record bytes are read from the translator's
-`StreamBuffer` through the game's own `ToArray()`/`Length` helpers.
+The detour replaces whole instructions covering at least five bytes. This is five
+bytes for the mainland, Taiwan and Japan translators; the Korean
+`SerializeMessage` entry starts with three pushes and needs six bytes. A
+trampoline is allocated within ±2 GiB, and `src/hook_stubs.asm` uses `PROC FRAME`
+stubs so game exceptions unwind correctly. The record bytes are read from the
+translator's `StreamBuffer` through the game's own `GetBuffer()`/`Length`
+helpers. All four profiles use the same stream offsets (`0x60` send, `0x68`
+receive), header size (25), XOR table and IL2CPP array layout.
 
 Installation is all-or-nothing: if the second detour fails, the first is
 restored. The full module hash is checked before any hook is installed. If the
 prologue or hash does not match, the DLL stays inert.
+
+The target values are derived from the regional `GameAssembly.dll` and
+`global-metadata.dat`. `Diagnostics/RegionalInventory/provider_inputs.py`
+downloads only the minimal provider files from the regional manifests, and
+`provider_profile.py` decrypts the metadata, runs Il2CppDumper and emits the
+profile values. See `Diagnostics/RegionalInventory/README.md` for the sources and
+update procedure.
 
 ## Decoding
 
@@ -141,9 +157,10 @@ folder. Test binaries go to `build`. The provider uses the dynamic MSVC runtime.
 
 `build.ps1 -Test` builds and runs:
 
-1. Decoded-record checks (inbound unchanged, outbound GCM/XOR/LZ4, startup
-   `5001`/`5014`, invalid and skipped records).
-2. The inline detour and `PROC FRAME` trampoline stub on a local assembly target.
+1. Decoded-record checks (inbound unchanged, outbound GCM/XOR/LZ4, account packet exclusion
+   including `5001`/`5014`, invalid and skipped records).
+2. The inline detour and `PROC FRAME` trampoline stub on local assembly targets,
+   including a six-byte prologue.
 3. The injector helper reporting a discovery timeout.
 4. Concurrent raw pipe clients against a local publisher, including late joins,
    a stalled client, and upstream loss notices.
@@ -165,4 +182,5 @@ loss notices.
   provider must stay TLS-free for the image to be accepted.
 - Injecting game code can violate the game's terms and may be blocked by its
   anti-cheat. Use at your own risk.
-- Only the mainland PC build above is targeted.
+- Only the four PC builds listed in `src/targets.h` are targeted. Other builds
+  stay inert.

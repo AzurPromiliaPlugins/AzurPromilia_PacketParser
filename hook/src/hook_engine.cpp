@@ -9,7 +9,7 @@
 namespace azur {
 namespace {
 
-constexpr size_t kPatchSize = 5;
+constexpr size_t kMinimumPatchSize = 5;
 
 const char* g_last_error = "no hook attempt";
 
@@ -179,7 +179,9 @@ bool InstallInlineHook(InlineHook& hook, void* target, const uint8_t* expected,
         SetError("invalid hook arguments");
         return false;
     }
-    if (expected_size != kPatchSize || std::memcmp(target, expected, kPatchSize) != 0) {
+    if (expected == nullptr || expected_size < kMinimumPatchSize ||
+        expected_size > sizeof(hook.original) ||
+        std::memcmp(target, expected, expected_size) != 0) {
         SetError("entry-point prologue does not match the audited build");
         return false;
     }
@@ -191,24 +193,26 @@ bool InstallInlineHook(InlineHook& hook, void* target, const uint8_t* expected,
     }
 
     auto* code = static_cast<uint8_t*>(trampoline);
-    std::memcpy(code, target, kPatchSize);
-    code[kPatchSize] = 0xE9;
+    std::memcpy(code, target, expected_size);
+    code[expected_size] = 0xE9;
     const int64_t back_distance =
-        reinterpret_cast<int64_t>(static_cast<uint8_t*>(target) + kPatchSize) -
-        reinterpret_cast<int64_t>(static_cast<uint8_t*>(trampoline) + kPatchSize + 5);
+        reinterpret_cast<int64_t>(static_cast<uint8_t*>(target) + expected_size) -
+        reinterpret_cast<int64_t>(static_cast<uint8_t*>(trampoline) + expected_size + 5);
     if (back_distance < INT32_MIN || back_distance > INT32_MAX) {
         SetError("trampoline is outside the rel32 range");
         VirtualFree(trampoline, 0, MEM_RELEASE);
         return false;
     }
     const int32_t back32 = static_cast<int32_t>(back_distance);
-    std::memcpy(code + kPatchSize + 1, &back32, sizeof(back32));
+    std::memcpy(code + expected_size + 1, &back32, sizeof(back32));
     FlushInstructionCache(GetCurrentProcess(), trampoline, 32);
 
-    uint8_t patch[kPatchSize] = {0xE9, 0, 0, 0, 0};
+    uint8_t patch[sizeof(hook.original)] = {};
+    std::memset(patch, 0x90, expected_size);
+    patch[0] = 0xE9;
     int64_t distance =
         reinterpret_cast<int64_t>(replacement) -
-        reinterpret_cast<int64_t>(static_cast<uint8_t*>(target) + kPatchSize);
+        reinterpret_cast<int64_t>(static_cast<uint8_t*>(target) + 5);
     void* relay = nullptr;
     if (distance < INT32_MIN || distance > INT32_MAX) {
         // The DLL can be loaded far outside GameAssembly's rel32 range. Put a
@@ -224,7 +228,7 @@ bool InstallInlineHook(InlineHook& hook, void* target, const uint8_t* expected,
         std::memcpy(relay, absolute, sizeof(absolute));
         FlushInstructionCache(GetCurrentProcess(), relay, sizeof(absolute));
         distance = reinterpret_cast<int64_t>(relay) -
-                   reinterpret_cast<int64_t>(static_cast<uint8_t*>(target) + kPatchSize);
+                   reinterpret_cast<int64_t>(static_cast<uint8_t*>(target) + 5);
         if (distance < INT32_MIN || distance > INT32_MAX) {
             SetError("relay stub is outside the rel32 range");
             VirtualFree(relay, 0, MEM_RELEASE);
@@ -235,13 +239,13 @@ bool InstallInlineHook(InlineHook& hook, void* target, const uint8_t* expected,
     const int32_t patch32 = static_cast<int32_t>(distance);
     std::memcpy(patch + 1, &patch32, sizeof(patch32));
 
-    std::memcpy(hook.original, target, kPatchSize);
+    std::memcpy(hook.original, target, expected_size);
     // Publish the continuation before the detour becomes reachable.
     *continue_slot = trampoline;
-    if (!PatchCode(target, patch, kPatchSize)) {
+    if (!PatchCode(target, patch, expected_size)) {
         // If the failed write did not leave the entry point untouched, restore
         // it before releasing the trampoline.
-        if (PatchCode(target, hook.original, kPatchSize)) {
+        if (PatchCode(target, hook.original, expected_size)) {
             *continue_slot = nullptr;
             if (relay != nullptr) {
                 VirtualFree(relay, 0, MEM_RELEASE);
@@ -253,7 +257,7 @@ bool InstallInlineHook(InlineHook& hook, void* target, const uint8_t* expected,
     hook.target = target;
     hook.trampoline = trampoline;
     hook.relay = relay;
-    hook.copied = kPatchSize;
+    hook.copied = expected_size;
     hook.installed = true;
     return true;
 }
@@ -278,4 +282,3 @@ const char* LastHookError() {
 }
 
 }  // namespace azur
-

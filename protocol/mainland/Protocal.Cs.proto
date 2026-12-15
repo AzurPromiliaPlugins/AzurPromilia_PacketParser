@@ -3,6 +3,7 @@ syntax = "proto2";
 package Protocal.Cs;
 
 // Reconstructed from mainland contract export 591e8e68392fd0e4.
+// Korean-only additions are marked below.
 
 message AIOwnerInfo {
   repeated .Protocal.Cs.AIOwnerInfo.OwnerInfo infos = 1;
@@ -1797,6 +1798,26 @@ message CSEnterGame {
   optional uint32 platform_type = 40;
   optional uint32 crypto_version = 41;
   optional bytes client_public_key = 43;
+  // Korea-specific Nexon/account/device fields.
+  optional string nexon_member_sn = 101;
+  optional string nexon_member_type = 102;
+  optional string nexon_ngsx_lifetoken = 103;
+  optional string nexon_npsn = 104;
+  optional string nexon_session_id = 105;
+  optional string nexon_account = 106;
+  optional string nexon_ostype = 107;
+  optional string nexon_countryname = 108;
+  optional string nexon_nexonsntype = 109;
+  optional string nexon_store = 110;
+  optional string nexon_account_link = 111;
+  optional string adid = 112;
+  optional string idfv = 113;
+  optional string country_code = 114;
+  optional uint32 market = 115;
+  optional string marketId = 116;
+  optional string nexon_uuid = 117;
+  optional string client_ip = 118;
+  optional string client_port = 119;
 }
 
 message CSEnterHome {
@@ -9858,6 +9879,7 @@ message SCEnterGame {
   optional string server_id = 12;
   optional string node_id = 13;
   optional uint32 global_zone_id = 14;
+  optional uint32 nexon_gamelaw_ts = 101; // Korea-specific
 }
 
 message SCEnterGameCallbackStart {
@@ -10037,6 +10059,12 @@ message SCGachaHistoryNtf {
 message SCGachaRewardRsp {
   optional .Protocal.Cs.Rewards rewards = 1;
   optional .Protocal.Cs.GachaPool gachaPool = 2;
+}
+
+// Korea-specific game-law notification (message ID 17000).
+message SCGameLawNtf {
+  optional uint32 gamelaw_ts = 1;
+  optional uint32 minutes = 2;
 }
 
 message SCGetAllBuildRewardReq {
@@ -10715,6 +10743,7 @@ message SCPlayerMallPaySuccessNtf {
   optional bool is_oversold = 4;
   optional uint64 order_id = 5;
   optional uint32 send_type = 6;
+  optional string stamp_id = 101; // Korea-specific
 }
 
 message SCPlayerMonthlyCardSuccessNtf {
@@ -10727,6 +10756,7 @@ message SCPlayerNoMallPaySuccessNtf {
   optional .Protocal.Cs.Rewards oversold_rewards = 3;
   optional uint64 order_id = 4;
   optional uint32 send_type = 5;
+  optional string stamp_id = 101; // Korea-specific
 }
 
 message SCPlayerSocialEmoticonsSync {
@@ -12012,6 +12042,7 @@ message Task {
   optional uint32 start_time = 8;
   repeated uint32 extern_params = 9;
   optional uint32 final_time = 10;
+  optional bool nx_complete = 1001; // Korea-specific
 }
 
 message TaskClientParam {

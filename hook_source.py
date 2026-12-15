@@ -68,7 +68,33 @@ class Frame:
     body: bytes
 
 
+# Authentication, session setup, linked accounts and account telemetry.
+# Match the publisher even when reading an old capture or using an older provider.
+ACCOUNT_PACKET_IDS = frozenset({
+    1001, 1002, 5001, 5013, 5014, 5024, 5025, 10911, 10912, 10913, 10914,
+})
+
+
+def public_frames(frames):
+    """Exclude private records while preserving genuine loss and contiguous replay numbering."""
+    removed = 0
+    for frame in frames:
+        if frame.kind == RECORD and frame.message_id in ACCOUNT_PACKET_IDS:
+            removed += 1
+            if frame.dropped:
+                yield Frame(HEARTBEAT, frame.sequence - removed, frame.dropped, 0, 0, 0, b"")
+            continue
+        if removed:
+            frame = Frame(frame.kind, frame.sequence - removed, frame.dropped, frame.direction,
+                          frame.message_id, frame.timestamp_ns, frame.body)
+        yield frame
+
+
 def replay_frames(stream):
+    return public_frames(_replay_frames(stream))
+
+
+def _replay_frames(stream):
     previous = 0
     while header := stream.read(FRAME_HEADER.size):
         if len(header) != FRAME_HEADER.size:
@@ -207,10 +233,10 @@ def _publisher_error(status, timeout_ms=None, log_path=None):
     detail = ctypes.FormatError(ctypes.c_int32(status).value).strip()
     log_hint = f" Capture helper log: {log_path}." if log_path is not None else ""
     if status == ERROR_TIMEOUT and timeout_ms is not None:
-        return OSError(status, f"No new AzurPromilia.exe appeared within {timeout_ms / 1000:g} "
+        return OSError(status, f"No new Azur Promilia game process appeared within {timeout_ms / 1000:g} "
                                f"seconds. Start the parser before launching the game.{log_hint}")
     if status == ERROR_CANCELLED:
-        return OSError(status, "Waiting for AzurPromilia.exe was cancelled." + log_hint)
+        return OSError(status, "Waiting for the Azur Promilia game was cancelled." + log_hint)
     if status == ERROR_NOT_SUPPORTED:
         return OSError(status, "The installed capture provider cannot be mapped: its image uses "
                                "static TLS. Install the provider shipped with this parser release."
@@ -309,7 +335,7 @@ def _connect_error(pid, status):
         hint = " Run the parser at the same elevation as the game."
     elif status == ERROR_FILE_NOT_FOUND:
         hint = (" The game must already run the capture publisher: start the parser before "
-                "AzurPromilia.exe and keep it elevated like the game.")
+                "the game and keep the parser elevated like the game.")
     return OSError(status, f"Could not open the capture publisher for PID {pid} "
                            f"(Win32 status {status}). {detail}{hint}")
 
@@ -392,6 +418,9 @@ class HookStream:
                           f"{PUBLISHER_STARTUP_TIMEOUT} seconds. Publisher log: {self._startup_log}")
 
     def frames(self, stop=None):
+        return public_frames(self._frames(stop))
+
+    def _frames(self, stop):
         previous = 0
         startup_deadline = None if self._startup_log is None else time.monotonic() + PUBLISHER_STARTUP_TIMEOUT
         while True:

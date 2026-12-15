@@ -34,7 +34,7 @@ typedef struct AzurHookStatus {
     uint32_t reserved;
 } AzurHookStatus;
 
-// The image runs inside AzurPromilia.exe without a loader module. The manual
+// The image runs inside the game executable without a loader module. The manual
 // mapper calls the image entry point, then AzurPromiliaHookStart, then reports
 // the producer's named pipe to the parser. DllMain itself does not start work.
 AZUR_HOOK_API uint32_t AzurPromiliaHookVersion(void);

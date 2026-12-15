@@ -1,6 +1,6 @@
 # Azur Promilia Packet Parser
 
-The parser decodes mainland Azur Promilia records into JSON Lines. **Start** requests administrator access for live capture. The elevated Parser starts the publisher through the installed provider. **Open replay…** reads saved frames under a standard account.
+The parser decodes Azur Promilia records into JSON Lines. Taiwan, Japan and Korea support is experimental. **Start** requests administrator access for live capture. The elevated Parser starts the publisher through the installed provider. **Open replay…** reads saved frames under a standard account.
 
 ## Running
 
@@ -17,10 +17,20 @@ In a live run the parser requests the union of its plugins' directional packet r
 
 ## Packet diagnostics
 
-To record every decoded inbound and outbound packet, choose a packet log folder,
-check **Diagnostic capture (all packets)**, and press **Start**. The parser starts the publisher through its installed provider.
+Account traffic is excluded in both directions, including during diagnostic recording,
+explicit message selection and replay. This covers login/logout, game entry with
+credentials, session keys, platform-account queries and account telemetry.
+Player sync, character IDs, names, world state, combat and purchase events remain
+available. The parser removes known account fields from mixed player records
+before emitting events, saving JSON bodies or writing diagnostic recordings.
+Malformed mixed records are treated as a gap instead of saving unverifiable bytes.
+Unknown message types can contain private data. Existing recordings are never
+rewritten. Keep them private.
 
-You can also check or uncheck **Diagnostic capture (all packets)** during a live run.
+To record all eligible inbound and outbound packets, choose a packet log folder,
+check **Diagnostic capture**, and press **Start**. The parser starts the publisher through its installed provider.
+
+You can also check or uncheck **Diagnostic capture** during a live run.
 Each time you turn it on, the parser starts a new `diagnostic-*.capture` file in the selected folder.
 Turning it off closes that file and resumes the regular packet log. Loaded plugins continue running.
 Use **Open replay…** to inspect or export a saved capture.
@@ -31,7 +41,7 @@ Use **Open replay…** to inspect or export a saved capture.
 ```
 
 The folder must already exist. In diagnostic mode, `--message-id` filters
-decoded output and plugin events. The binary file still records every delivered
+decoded output and plugin events. The binary file still records every eligible
 packet and preserves capture gaps and input-loss notices. If a plugin fails while
 processing a packet, the parser reports the error, stops sending events to plugins,
 and continues recording. Replay returns a failure status for an input-loss notice.
@@ -53,8 +63,7 @@ Each packet occupies one compact JSON line with its sequence number, timestamp
 in nanoseconds, direction (`1` client to server, `2` server to client), message
 ID, body size and complete Base64 body. Typed packets also include the Protobuf
 type and decoded fields. Untyped packets and decode errors still include their
-bodies. Capture gaps and errors appear as separate records. The bodies contain
-the original bytes delivered to the parser. `--message-id` filters packet rows
+bodies. Capture gaps and errors appear as separate records. Bodies retain their original bytes unless known account fields are removed. `--message-id` filters packet rows
 in the log as well as parser output.
 
 ## Plugins

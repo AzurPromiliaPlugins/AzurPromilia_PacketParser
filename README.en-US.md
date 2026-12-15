@@ -4,13 +4,17 @@
 
 [![Total downloads](https://img.shields.io/github/downloads/AzurPromiliaPlugins/AzurPromilia_PacketParser/total.svg)](https://github.com/AzurPromiliaPlugins/AzurPromilia_PacketParser/releases)
 
-A Windows x64 plugin platform for the mainland Azur Promilia client. It provides plugins with decoded network packets from live capture and saved replays. Plugins use a shared SDK to declare which messages they need.
+This Windows x64 platform provides Azur Promilia plugins with decoded network packets from live capture and saved replays. Plugins use a shared SDK to declare which messages they need.
 
 | Release repository | Windows file |
 | --- | --- |
 | [Plugin Platform](docs/packet-parser.md) | `AzurPromilia_PacketParser.exe` |
 | [Damage Counter](https://github.com/AzurPromiliaPlugins/AzurPromilia_Damage_Plugin) | `AzurPromilia_Damage_Plugin.dll` |
 | [Radar](https://github.com/AzurPromiliaPlugins/AzurPromilia_Radar_Plugin) | `AzurPromilia_Radar_Plugin.dll` |
+
+## Regional support
+
+The platform supports the mainland China client. Support for the **Taiwan/Hong Kong/Macau**, **Japan**, and **Korea** clients is **experimental**. Some packets may be missing or decode incorrectly on these clients.
 
 ## Plugin privilege control
 
@@ -38,7 +42,7 @@ If you copied a plugin into `plugins` or already added it, select its entry and 
 
 Select your plugins. **Open replay…** reads a saved `.capture` file without a UAC prompt. **Start** requests administrator access for live capture. Approving the Windows prompt opens the elevated Parser in the same folder with your selections and starts the publisher. Cancelling leaves the original window open and capture stopped. An already elevated Parser starts capture immediately. **Stop** ends the run.
 
-**Start live capture before launching the game.** If the game is already running, close it first. Leave **Game PID** blank, click **Start**, and approve the Windows prompt if it appears. Launch Azur Promilia when the Parser shows **Waiting for AzurPromilia.exe…**.
+**Start live capture before launching the game.** If the game is already running, close it first. Leave **Game PID** blank, click **Start**, and approve the Windows prompt if it appears. Launch Azur Promilia when the Parser shows **Waiting for Azur Promilia…**.
 
 Run these replay commands from a standard-user PowerShell window in the install directory. An interactive live command requests UAC and continues in a separate administrator console. For redirected input or output, launch the Parser from an administrator terminal so your script keeps its streams.
 
@@ -51,7 +55,7 @@ Run these replay commands from a standard-user PowerShell window in the install 
 
 Repeat `--plugin` to combine plugins. Damage Counter emits summaries in the console. Use `--plugin-windows` to open its overlay. Radar opens its window by default. Replay windows remain available for review until closed.
 
-Packet logging is optional. Set **Packet log folder** to a private, writable directory. Full packet bodies and decoded fields can contain account or session information. In the development checkout, use `LocalArtifacts/diagnostics/packets/`. [Packet diagnostics](docs/packet-parser.md#packet-diagnostics)
+Packet logging is optional. Set **Packet log folder** to a private, writable directory. Login, session key and dedicated account packets are excluded. Gameplay packets still contain player information. Keep logs and old recordings private. In the development checkout, use `LocalArtifacts/diagnostics/packets/`. [Packet diagnostics](docs/packet-parser.md#packet-diagnostics)
 
 ## Build
 
@@ -65,7 +69,7 @@ python -B .\release\package.py
 
 The first command builds the parser in `dist/`. The second builds the provider and injector helper in `hook/`, writes `AzurCapture.dll` and `AzurCaptureInjector.exe` to `dist/`, and runs the native offline checks; omit `-Test` to build only, or pass `-DistributionDirectory` to install beside a parser in another folder. The third command builds the parser's public Windows and matching source ZIPs from the reviewed source inventory and writes their checksums under `dist/releases/<version>/`; the Windows ZIP includes the compiled provider, and the source ZIP includes its build script and sources. Either a Git checkout or the matching source ZIP can be used. Build and package the plugins in their respective repositories. Provider details are in [hook/README.md](hook/README.md).
 
-The parser build packages the compiled descriptor and directional message map from `protocol/`. Plugin authors can use the map to look up an ID and its payload type, then find the fields in the mainland schemas beside it. [Message map](protocol/message-id-map.csv) · [Schema entry point](protocol/azur_promilia.proto)
+The parser build packages the compiled descriptor and directional message map from `protocol/`. Plugin authors can use the map to look up an ID and its payload type, then find the fields in the shared protocol schema beside it. [Message map](protocol/message-id-map.csv) · [Schema entry point](protocol/azur_promilia.proto)
 
 ## Test
 

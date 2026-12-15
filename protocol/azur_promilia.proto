@@ -1,5 +1,8 @@
 syntax = "proto2";
 
+// Shared protocol schema for the mainland, Taiwan, Japan and Korea clients.
+// Korean-only additions are included in the imported Protocal files.
+
 import public "mainland/Protocal.Cs-2.proto";
 import public "mainland/Protocal.Cs.proto";
 import public "mainland/Protocal.Enum.proto";
